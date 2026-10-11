@@ -337,7 +337,7 @@ h1, h2, h3, p { margin: 0; }
 .aside { position: sticky; top: 92px; display: grid; gap: 16px; }
 .buybox { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 24px; display: grid; gap: 16px; box-shadow: var(--shadow); }
 .buybox .badge { position: static; width: fit-content; }
-.buybox .big-price { font-size: 44px; color: var(--text); }
+.buybox .big-price { font-size: 40px; color: var(--text); flex-wrap: wrap; row-gap: 4px; }
 .buybox .big-price.free { color: var(--success); }
 .buybox .best-line { display: flex; align-items: center; gap: 8px; color: var(--success); font-weight: 600; font-size: 15px; }
 .kv { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }

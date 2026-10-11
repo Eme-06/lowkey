@@ -1,7 +1,9 @@
 'use client';
+// Estado compartido: tema, país/moneda y reloj.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { COUNTRIES, DEFAULT_COUNTRY } from '@/content/catalog';
+import { DATA_AS_OF } from '@/lib/dates';
 import type { Country, Regional } from '@/lib/types';
 import { formatMoney, type Money } from '@/lib/money';
 
@@ -14,8 +16,13 @@ interface AppState {
   setCountry: (code: string) => void;
   countryOpen: boolean;
   setCountryOpen: (open: boolean) => void;
-  /** Formatea un importe base en DOP para el país elegido. */
-  money: (dop: number, regional?: Regional) => Money;
+  /** Formatea un importe base en USD para el país elegido. */
+  money: (usd: number, regional?: Regional) => Money;
+  /**
+   * "Ahora" para etiquetas y para ocultar ofertas vencidas. El primer pintado usa el momento de la
+   * verificación (para que coincida con el HTML estático); ya montado, usa el reloj real.
+   */
+  now: Date;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -42,11 +49,20 @@ export function Providers({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>('dark');
   const [country, setCountryState] = useState<Country>(DEFAULT_COUNTRY);
   const [countryOpen, setCountryOpen] = useState(false);
+  const [now, setNow] = useState<Date>(() => new Date(DATA_AS_OF));
 
   useEffect(() => {
     if (read(THEME_KEY) === 'light') setThemeState('light');
     const saved = COUNTRIES.find((c) => c.code === read(COUNTRY_KEY));
     if (saved) setCountryState(saved);
+  }, []);
+
+  useEffect(() => {
+    // Si el reloj del equipo fuera anterior a la verificación, se usa el momento de la verificación.
+    const tick = () => setNow(new Date(Math.max(Date.now(), Date.parse(DATA_AS_OF))));
+    tick();
+    const t = setInterval(tick, 60_000);
+    return () => clearInterval(t);
   }, []);
 
   useEffect(() => {
@@ -74,9 +90,10 @@ export function Providers({ children }: { children: ReactNode }) {
       setCountry,
       countryOpen,
       setCountryOpen,
-      money: (dop, regional) => formatMoney(dop, country, regional),
+      money: (usd, regional) => formatMoney(usd, country, regional),
+      now,
     }),
-    [theme, setTheme, country, setCountry, countryOpen],
+    [theme, setTheme, country, setCountry, countryOpen, now],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

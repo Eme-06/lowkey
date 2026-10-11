@@ -1,15 +1,19 @@
 'use client';
+// Ficha completa de un juego.
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { EVIDENCE_LABEL, STORES } from '@/content/catalog';
+import { EVIDENCE_LABEL, RATES_AS_OF, STORES } from '@/content/catalog';
 import { GAMES } from '@/content/games';
-import { checkedLabel, getNow } from '@/lib/dates';
-import { GPU_LABEL, GPU_RANK, availableOffers, bestOffer, offerDiff } from '@/lib/games';
-import type { Game, GpuLevel, Offer } from '@/lib/types';
+import { checkedLabel, expiryLabel, formatDay } from '@/lib/dates';
+import { gamesForMode } from '@/lib/filters';
+import { GPU_LABEL, GPU_RANK, availableOffers, bestOffer, formatGb, offerDiff } from '@/lib/games';
+import type { Game, GpuLevel, Offer, SpanishSupport } from '@/lib/types';
 import { Badge, ExpiryRow, GameCard, artStyle } from './GameCard';
 import { Icon } from './Icon';
 import { useApp } from './Providers';
+
+const SPANISH_LABEL: Record<SpanishSupport, string> = { es: 'Español (España)', latam: 'Español (Latinoamérica)', both: 'Español (España y Latinoamérica)' };
 
 function StoreLogo({ offer, small }: { offer: Offer; small?: boolean }) {
   const s = STORES[offer.store];
@@ -20,57 +24,56 @@ function StoreLogo({ offer, small }: { offer: Offer; small?: boolean }) {
   );
 }
 
-function PriceText({ dop, regional }: { dop: number; regional?: Offer['regional'] }) {
+function PriceText({ usd, regional }: { usd: number; regional?: Offer['regional'] }) {
   const { money } = useApp();
-  const m = money(dop, regional);
+  const m = money(usd, regional);
   return (
-    <>
+    <span style={{ whiteSpace: 'nowrap' }}>
       {m.approx && (
-        <span className="approx" title="Conversión aproximada con tasa de ejemplo">
+        <span className="approx" title="Conversión aproximada con la tasa del día de la verificación">
           ≈
         </span>
       )}
       {m.text}
-    </>
+    </span>
   );
 }
 
-function offerExpiry(o: Offer): string {
-  if (!o.validUntil) return 'Sin fecha';
-  const days = Math.max(0, Math.floor((Date.parse(o.validUntil) - getNow().getTime()) / 86_400_000));
-  return `Vence en ${days} d`;
-}
-
-/** Tabla de precios en otras tiendas, con la mejor opción resaltada. */
+/** Tabla de precios por tienda, con la mejor opción resaltada. */
 function PriceComparison({ game }: { game: Game }) {
-  const { country, money, setCountryOpen } = useApp();
-  const best = bestOffer(game);
+  const { country, money, setCountryOpen, now } = useApp();
+  const best = bestOffer(game, now);
+  const offers = game.offers;
+  const count = availableOffers(game, now).length;
+  const store = STORES[best.store];
 
   if (game.kind !== 'deal') {
     return (
       <section aria-labelledby="cmp-t">
         <div className="cmp-head">
           <h2 className="h3-title" id="cmp-t">
-            Compara precios en otras tiendas
+            Precio
           </h2>
         </div>
         <div className="note">
           <Icon name="info" size={18} />
           <span>
-            <b>Gratis en {STORES[best.store].name}</b>
-            Este juego no se vende en otras tiendas, así que no hay nada que comparar.{' '}
-            {game.kind === 'perm' || game.kind === 'f2p' ? 'Es gratis de forma permanente.' : 'La promoción es temporal: revisa la fecha de vencimiento.'}
+            <b>Gratis en {store.name}</b>
+            Se puede jugar sin pagar. {game.purchases ? 'Tiene compras opcionales dentro del juego.' : ''} El precio y las condiciones los confirma la tienda oficial.
           </span>
         </div>
       </section>
     );
   }
 
+  const rate = country.currency !== 'USD' ? `1 US$ = ${country.symbol} ${country.rate.toLocaleString('es-DO', { maximumFractionDigits: 2 })}` : null;
+  const ratesDay = formatDay(`${RATES_AS_OF}T12:00:00-04:00`);
+
   return (
     <section aria-labelledby="cmp-t">
       <div className="cmp-head">
         <h2 className="h3-title" id="cmp-t">
-          Compara precios en otras tiendas
+          {count > 1 ? 'Compara precios en otras tiendas' : 'Precio en la tienda oficial'}
         </h2>
         <button type="button" className="pill" onClick={() => setCountryOpen(true)}>
           <Icon name="globe" size={16} />
@@ -79,8 +82,8 @@ function PriceComparison({ game }: { game: Game }) {
         </button>
       </div>
       <p className="cmp-intro">
-        Precios de tienda para la región elegida, verificados a mano ({checkedLabel(best.checkedAt, getNow())}). Si una tienda no tiene precio regional,
-        mostramos una conversión aproximada (≈).
+        Precio de la tienda de EE. UU. en dólares, verificado a mano ({checkedLabel(best.checkedAt, now)}).
+        {rate ? ` En ${country.name} se muestra el equivalente aproximado (≈) con la tasa del ${ratesDay}.` : ''}
       </p>
       <div className="cmp">
         <div className="cmp-row head">
@@ -90,21 +93,21 @@ function PriceComparison({ game }: { game: Game }) {
           <span>Diferencia</span>
           <span />
         </div>
-        {game.offers.map((o) => {
-          const store = STORES[o.store];
+        {offers.map((o) => {
+          const s = STORES[o.store];
           if (!o.available) {
             return (
               <div key={o.store} className="cmp-row na">
                 <div className="store">
                   <StoreLogo offer={o} />
                   <div>
-                    <b>{store.name}</b>
-                    <small className="off">No disponible en tu región</small>
+                    <b>{s.name}</b>
+                    <small className="off">No disponible</small>
                   </div>
                 </div>
                 <span className="diff" style={{ gridColumn: '2 / -1' }}>
                   <Icon name="info" size={16} />
-                  Sin precio para tu región
+                  Sin precio verificado
                 </span>
               </div>
             );
@@ -116,31 +119,31 @@ function PriceComparison({ game }: { game: Game }) {
               <div className="store">
                 <StoreLogo offer={o} />
                 <div>
-                  <b>{store.name}</b>
+                  <b>{s.name}</b>
                   <small>
-                    <Icon name="clock" size={12} /> {offerExpiry(o)}
+                    <Icon name="clock" size={12} /> {expiryLabel(o.validUntil, now, { noDate: 'Sin fecha' })}
                   </small>
                 </div>
               </div>
               <div className="pr">
                 <strong>
-                  <PriceText dop={o.priceDop!} regional={o.regional} />
+                  <PriceText usd={o.priceUsd!} regional={o.regional} />
                 </strong>
-                {o.oldPriceDop ? <span className="old">{money(o.oldPriceDop).text}</span> : null}
+                {o.oldPriceUsd ? <span className="old">{money(o.oldPriceUsd).text}</span> : null}
               </div>
               <div>{o.discount ? <span className="disc">-{o.discount}%</span> : null}</div>
               <span className={`diff${isBest ? ' best' : ''}`}>
                 {isBest ? (
                   <>
                     <Icon name="check" size={16} />
-                    Mejor precio
+                    {count > 1 ? 'Mejor precio' : 'Precio verificado'}
                   </>
                 ) : (
                   `+${diff.money.text} (+${diff.pct}%)`
                 )}
               </span>
               <a className={`btn ${isBest ? 'btn-primary' : 'btn-outline'} btn-sm`} href={o.url} target="_blank" rel="noopener noreferrer">
-                {isBest ? `Ir a ${store.name}` : 'Ver oferta'} <Icon name="out" size={14} />
+                {isBest ? `Ir a ${s.name}` : 'Ver oferta'} <Icon name="out" size={14} />
               </a>
             </div>
           );
@@ -149,34 +152,40 @@ function PriceComparison({ game }: { game: Game }) {
       <div className="note">
         <Icon name="info" size={18} />
         <span>
-          <b>¿Otra moneda? Cambia el país arriba.</b>
-          Los precios y las ofertas cambian por país y por hora. El precio final lo confirma siempre la tienda oficial. Tasa de ejemplo: 1 US$ = RD$ 59.2
-          (11 oct 2026). Prototipo con datos de ejemplo.
+          <b>{count > 1 ? '¿Otra moneda? Cambia el país arriba.' : 'Por ahora solo hay precios verificados de Steam.'}</b>
+          {count > 1 ? '' : 'Iremos sumando otras tiendas oficiales para que puedas comparar. '}
+          Los precios y las ofertas cambian por país y por hora; el precio final lo confirma siempre la tienda oficial.
+          {rate ? ` Tasa de referencia: ${rate} (${ratesDay}).` : ''}
         </span>
       </div>
     </section>
   );
 }
 
+/** Requisitos tal como los publica la tienda. */
 function Requirements({ game }: { game: Game }) {
-  const cpuMin = game.ramGb <= 2 ? 'Intel Core 2 Duo E6550' : game.ramGb <= 4 ? 'Intel Core i3-6100' : 'Intel Core i3-8100';
-  const cpuRec = game.ramGb <= 4 ? 'Intel Core i5-6400' : 'Intel Core i5-8400';
-  const gpuMin: Record<GpuLevel, string> = { ninguna: 'Sin GPU dedicada', integrada: 'Intel HD 530 (integrada)', entrada: 'GTX 750 Ti', dedicada: 'GTX 1060' };
-  const gpuRec: Record<GpuLevel, string> = { ninguna: 'Intel HD 530 (integrada)', integrada: 'GTX 750 Ti', entrada: 'GTX 1060', dedicada: 'RTX 2060' };
-  const rows = [
-    ['SO', 'Windows 10 (64 bits)', 'Windows 10 / 11'],
-    ['CPU', cpuMin, cpuRec],
-    ['RAM', `${game.ramGb} GB`, `${game.ramGb * 2} GB`],
-    ['GPU', gpuMin[game.gpu], gpuRec[game.gpu]],
-    ['Disco', `${game.diskGb} GB libres`, `${game.diskGb} GB (SSD)`],
+  const { now } = useApp();
+  const best = bestOffer(game, now);
+  const { min, rec } = game.requirements;
+  const rows: Array<[string, string, string | undefined]> = [
+    ['SO', min.os, rec?.os],
+    ['CPU', min.cpu, rec?.cpu],
+    ['RAM', min.ram, rec?.ram],
+    ['GPU', min.gpu, rec?.gpu],
+    ['Disco', min.disk, rec?.disk],
   ];
-  const best = bestOffer(game);
   return (
     <section>
       <h2 className="h3-title">Requisitos</h2>
       <div className="evidence">
         <span className="tagev">{EVIDENCE_LABEL[game.evidence]}</span>
-        <span>Fuente: página oficial de la tienda · revisado {checkedLabel(best.checkedAt, getNow())}</span>
+        <span>
+          Fuente:{' '}
+          <a href={game.sourceUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'underline' }}>
+            ficha oficial en {STORES[best.store].name}
+          </a>{' '}
+          · revisado {checkedLabel(best.checkedAt, now)}
+        </span>
       </div>
       <div className="req">
         <div className="req-row head">
@@ -184,21 +193,14 @@ function Requirements({ game }: { game: Game }) {
           <span>Mínimos</span>
           <span>Recomendados</span>
         </div>
-        {rows.map((r) => (
-          <div key={r[0]} className="req-row">
-            <span>{r[0]}</span>
-            <span>{r[1]}</span>
-            <span>{r[2]}</span>
+        {rows.map(([k, a, b]) => (
+          <div key={k} className="req-row">
+            <span>{k}</span>
+            <span>{a}</span>
+            <span>{b ?? 'No indica'}</span>
           </div>
         ))}
       </div>
-      {game.tested && (
-        <div className="tested">
-          <span className="tagev">Probado por LowKey</span>
-          <br />
-          Equipo de prueba: Intel Core i3-8100 · 8 GB RAM · Intel UHD 630 · 1080p, ajustes bajos. Resultado aproximado en nuestro equipo; no generalizable a otras PC.
-        </div>
-      )}
     </section>
   );
 }
@@ -208,9 +210,9 @@ function PcChecker({ game }: { game: Game }) {
   const [gpu, setGpu] = useState<GpuLevel>('integrada');
   const [disk, setDisk] = useState(10);
   const lacks: string[] = [];
-  if (ram < game.ramGb) lacks.push(`RAM (necesitas ${game.ramGb} GB)`);
+  if (ram < game.ramGb) lacks.push(`RAM (necesitas ${formatGb(game.ramGb)})`);
   if (GPU_RANK[gpu] < GPU_RANK[game.gpu]) lacks.push(`gráfica (necesitas ${GPU_LABEL[game.gpu]})`);
-  if (disk < game.diskGb) lacks.push(`espacio en disco (necesitas ${game.diskGb} GB)`);
+  if (disk < game.diskGb) lacks.push(`espacio en disco (necesitas ${formatGb(game.diskGb)})`);
   const ok = lacks.length === 0;
   return (
     <section className="checker" aria-labelledby="chk-t">
@@ -218,13 +220,13 @@ function PcChecker({ game }: { game: Game }) {
         <h2 className="h3-title" id="chk-t">
           ¿Corre en tu PC?
         </h2>
-        <p className="sub">Compara tu equipo con los requisitos publicados. No es una prueba de rendimiento.</p>
+        <p className="sub">Compara tu equipo con los requisitos mínimos publicados. No es una prueba de rendimiento.</p>
       </div>
       <div className="fields">
         <label className="field">
           RAM
           <select value={ram} onChange={(e) => setRam(Number(e.target.value))}>
-            {[2, 4, 6, 8, 12, 16].map((v) => (
+            {[1, 2, 4, 6, 8, 12, 16].map((v) => (
               <option key={v} value={v}>
                 {v} GB
               </option>
@@ -243,7 +245,7 @@ function PcChecker({ game }: { game: Game }) {
         <label className="field">
           Espacio libre
           <select value={disk} onChange={(e) => setDisk(Number(e.target.value))}>
-            {[5, 10, 20, 50, 100].map((v) => (
+            {[1, 2, 5, 10, 20, 50, 100].map((v) => (
               <option key={v} value={v}>
                 {v} GB o más
               </option>
@@ -267,34 +269,37 @@ function PcChecker({ game }: { game: Game }) {
 }
 
 function BuyBox({ game }: { game: Game }) {
-  const { money, country } = useApp();
-  const best = bestOffer(game);
+  const { money, country, now } = useApp();
+  const best = bestOffer(game, now);
   const deal = game.kind === 'deal';
-  const free = best.priceDop === 0;
-  const avail = availableOffers(game).length;
-  const others = availableOffers(game).filter((o) => o !== best);
+  const free = best.priceUsd === 0;
+  const avail = availableOffers(game, now);
+  const others = avail.filter((o) => o !== best);
   const store = STORES[best.store];
-  const line = deal ? (avail > 1 ? `Mejor precio entre ${avail} tiendas` : `Precio verificado en ${store.name}`) : game.keep ? 'Lo conservas para siempre' : 'Solo para probar: no se conserva';
-  const warn = !deal && !game.keep;
-  const now = getNow();
+  const line = deal ? (avail.length > 1 ? `Mejor precio entre ${avail.length} tiendas` : `Precio verificado en ${store.name}`) : free ? 'Gratis para jugar' : '';
   return (
     <>
       <div className="buybox">
         <Badge game={game} />
         <div className={`big-price${free ? ' free' : ''}`}>
-          <PriceText dop={best.priceDop!} regional={best.regional} />
-          {best.oldPriceDop ? <span className="old">{money(best.oldPriceDop).text}</span> : null}
+          <PriceText usd={best.priceUsd!} regional={best.regional} />
+          {best.oldPriceUsd ? <span className="old">{money(best.oldPriceUsd).text}</span> : null}
           {deal && best.discount ? <span className="disc">-{best.discount}%</span> : null}
         </div>
-        <div className="best-line" style={warn ? { color: 'var(--amber)' } : undefined}>
-          <Icon name={warn ? 'clock' : 'check'} size={18} />
-          {line}
-        </div>
+        {line && (
+          <div className="best-line">
+            <Icon name="check" size={18} />
+            {line}
+          </div>
+        )}
         <div className="kv">
           <div><span>Tienda</span><b>{store.name}</b></div>
           <div><span>Región</span><b>{country.name}</b></div>
           <div><span>Moneda</span><b>{country.symbol} ({country.currency})</b></div>
-          <div><span>Vigencia</span><b>{best.validUntil ? offerExpiry(best) : 'Sin fecha'}</b></div>
+          {!free && country.currency !== 'USD' && (
+            <div><span>Precio en la tienda</span><b>US$ {best.priceUsd!.toFixed(2)}</b></div>
+          )}
+          <div><span>Vigencia</span><b>{expiryLabel(best.validUntil, now, { noDate: 'Sin fecha' })}</b></div>
           <div><span>Revisado</span><b>{checkedLabel(best.checkedAt, now)}</b></div>
         </div>
         <a className="btn btn-primary btn-block" href={best.url} target="_blank" rel="noopener noreferrer">
@@ -303,7 +308,9 @@ function BuyBox({ game }: { game: Game }) {
         <Link prefetch={false} className="btn btn-outline btn-sm btn-block" href="/contacto/">
           <Icon name="alert" size={16} /> Reportar precio o enlace vencido
         </Link>
-        <p className="fine">El precio final puede variar en la tienda según tu país. Confirma siempre en el sitio oficial. Prototipo con datos de ejemplo.</p>
+        <p className="fine">
+          El precio verificado es el de la tienda de EE. UU.; el precio final en tu país puede variar. Confirma siempre en el sitio oficial.
+        </p>
       </div>
       {deal && others.length > 0 && (
         <div className="others">
@@ -320,7 +327,7 @@ function BuyBox({ game }: { game: Game }) {
                   </small>
                 </div>
                 <strong>
-                  <PriceText dop={o.priceDop!} regional={o.regional} />
+                  <PriceText usd={o.priceUsd!} regional={o.regional} />
                 </strong>
               </div>
             );
@@ -332,9 +339,9 @@ function BuyBox({ game }: { game: Game }) {
 }
 
 function StickyBuy({ game }: { game: Game }) {
-  const best = bestOffer(game);
+  const { now } = useApp();
+  const best = bestOffer(game, now);
   const store = STORES[best.store];
-  const deal = game.kind === 'deal';
   useEffect(() => {
     document.body.classList.add('has-sticky');
     return () => document.body.classList.remove('has-sticky');
@@ -343,9 +350,9 @@ function StickyBuy({ game }: { game: Game }) {
     <div className="sticky-buy">
       <div className="p">
         <strong>
-          <PriceText dop={best.priceDop!} regional={best.regional} />
+          <PriceText usd={best.priceUsd!} regional={best.regional} />
         </strong>
-        <small>{deal && availableOffers(game).length > 1 ? `Mejor precio · ${store.name}` : game.keep ? 'Lo conservas' : 'Solo para probar'}</small>
+        <small>{game.kind === 'deal' ? `${store.name} · ${expiryLabel(best.validUntil, now, { noDate: 'Sin fecha' })}` : 'Gratis para jugar'}</small>
       </div>
       <a className="btn btn-primary" href={best.url} target="_blank" rel="noopener noreferrer">
         Ir a {store.name} <Icon name="out" size={16} />
@@ -355,24 +362,33 @@ function StickyBuy({ game }: { game: Game }) {
 }
 
 export function GameDetail({ game }: { game: Game }) {
+  const { now } = useApp();
   const deal = game.kind === 'deal';
-  const similar = GAMES.filter((x) => x.slug !== game.slug && (x.kind === 'deal') === deal).slice(0, 3);
-  const best = bestOffer(game);
+  const similar = gamesForMode(GAMES, 'pc', now)
+    .filter((x) => x.slug !== game.slug && (x.kind === 'deal') === deal)
+    .sort((a, b) => Math.abs(a.ramGb - game.ramGb) - Math.abs(b.ramGb - game.ramGb))
+    .slice(0, 3);
+  const best = bestOffer(game, now);
   const facts: Array<[string, string]> = [
-    ['Launcher', best.store === 'epic' ? 'Epic Games Launcher' : STORES[best.store].name],
-    ['Cuenta', 'Requerida (gratis)'],
-    ['Anticheat', 'Ninguno'],
-    ['Disco', `${game.diskGb} GB`],
-    ['Conexión', game.slug === 'neon-drifters' ? 'Solo en línea' : 'Puede jugarse sin conexión'],
-    ['Compras dentro del juego', game.kind === 'f2p' || game.slug === 'neon-drifters' ? 'Sí (cosméticos)' : 'No'],
+    ['Tienda', STORES[best.store].name],
+    ['Espacio en disco', formatGb(game.diskGb)],
+    ['Idioma', game.spanish ? SPANISH_LABEL[game.spanish] : 'Sin español'],
+    ['Modelo', deal ? 'Compra única' : 'Gratis para jugar'],
+    ...(game.purchases ? ([['Compras dentro del juego', 'Sí']] as Array<[string, string]>) : []),
+    ['Datos', 'Ficha oficial de la tienda'],
   ];
+  const tags = [game.genre, 'Windows', ...(game.spanish ? ['Español'] : [])];
 
   return (
     <main className="container">
       <div className="crumbs">
-        <Link prefetch={false} href="/">Inicio</Link>
+        <Link prefetch={false} href="/">
+          Inicio
+        </Link>
         <span>/</span>
-        <Link prefetch={false} href={deal ? '/ofertas/' : '/gratis/'}>{deal ? 'Ofertas' : 'Juegos gratis'}</Link>
+        <Link prefetch={false} href={deal ? '/ofertas/' : '/gratis/'}>
+          {deal ? 'Ofertas' : 'Juegos gratis'}
+        </Link>
         <span>/</span>
         <b>{game.title}</b>
       </div>
@@ -381,7 +397,7 @@ export function GameDetail({ game }: { game: Game }) {
           <div className="d-head">
             <h1>{game.title}</h1>
             <div className="tags">
-              {[game.genre, 'Español', 'Windows', '1 jugador'].map((t) => (
+              {tags.map((t) => (
                 <span key={t} className="tag">
                   {t}
                 </span>
@@ -393,13 +409,16 @@ export function GameDetail({ game }: { game: Game }) {
           </div>
           <PriceComparison game={game} />
           <section>
-            <h2 className="h3-title">Por qué lo recomendamos</h2>
+            <h2 className="h3-title">Qué es</h2>
             <p className="prose">{game.blurb}</p>
+            <div style={{ marginTop: 10 }}>
+              <ExpiryRow game={game} />
+            </div>
             {game.limits.length > 0 && (
               <div className="callout">
                 <b>
                   <Icon name="alert" size={16} />
-                  Limitaciones que detectamos
+                  Ten en cuenta
                 </b>
                 <ul>
                   {game.limits.map((l) => (
@@ -427,18 +446,20 @@ export function GameDetail({ game }: { game: Game }) {
           <BuyBox game={game} />
         </aside>
       </div>
-      <section style={{ paddingBottom: 40 }}>
-        <div className="section-head">
-          <div>
-            <h2>Más juegos para PC modestas</h2>
+      {similar.length > 0 && (
+        <section style={{ paddingBottom: 40 }}>
+          <div className="section-head">
+            <div>
+              <h2>Más juegos para PC modestas</h2>
+            </div>
           </div>
-        </div>
-        <div className="cards" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))' }}>
-          {similar.map((g) => (
-            <GameCard key={g.slug} game={g} />
-          ))}
-        </div>
-      </section>
+          <div className="cards" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))' }}>
+            {similar.map((g) => (
+              <GameCard key={g.slug} game={g} />
+            ))}
+          </div>
+        </section>
+      )}
       <StickyBuy game={game} />
     </main>
   );

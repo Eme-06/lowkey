@@ -1,33 +1,37 @@
+// Pruebas del formato de dinero.
 import { describe, expect, it } from 'vitest';
 import { COUNTRIES } from '@/content/catalog';
 import { formatMoney } from '@/lib/money';
 
 const c = (code: string) => COUNTRIES.find((x) => x.code === code)!;
 
-describe('formatMoney', () => {
-  it('muestra pesos dominicanos con separador de miles', () => {
-    expect(formatMoney(1299, c('DO'))).toEqual({ text: 'RD$ 1,299', approx: false });
+describe('formatMoney (el precio base es USD)', () => {
+  it('en dólares muestra el precio real de la tienda, sin aproximar', () => {
+    expect(formatMoney(4.99, c('US'))).toEqual({ text: 'US$ 4.99', approx: false });
   });
 
-  it('usa el precio real de la tienda cuando existe', () => {
-    expect(formatMoney(420, c('US'), { USD: 7.49 })).toEqual({ text: 'US$ 7.49', approx: false });
+  it('en pesos dominicanos es una conversión aproximada', () => {
+    expect(formatMoney(4.99, c('DO'))).toEqual({ text: 'RD$ 302', approx: true });
   });
 
-  it('convierte con aproximación cuando no hay precio regional', () => {
-    const m = formatMoney(420, c('US'));
-    expect(m.approx).toBe(true);
-    expect(m.text).toBe('US$ 7.09');
+  it('separa miles según el país', () => {
+    expect(formatMoney(29.99, c('DO')).text).toBe('RD$ 1,815');
+    expect(formatMoney(4.99, c('CO')).text).toBe('COL$ 16.151');
+  });
+
+  it('euros con coma decimal', () => {
+    expect(formatMoney(4.99, c('EU'))).toEqual({ text: '€ 4,45', approx: true });
+  });
+
+  it('usa el precio regional verificado cuando existe', () => {
+    expect(formatMoney(4.99, c('MX'), { MXN: 89 })).toEqual({ text: 'MX$ 89', approx: false });
   });
 
   it('un juego gratis es gratis en cualquier moneda y nunca es aproximado', () => {
     expect(formatMoney(0, c('MX'))).toEqual({ text: 'MX$ 0', approx: false });
   });
 
-  it('redondea monedas sin decimales', () => {
-    expect(formatMoney(270, c('MX'))).toEqual({ text: 'MX$ 81', approx: true });
-  });
-
   it('Panamá usa dólares', () => {
-    expect(formatMoney(420, c('PA'), { USD: 7.49 }).text).toBe('US$ 7.49');
+    expect(formatMoney(4.99, c('PA'))).toEqual({ text: 'US$ 4.99', approx: false });
   });
 });

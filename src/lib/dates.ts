@@ -1,6 +1,14 @@
-/** Hora de referencia de los datos de EJEMPLO (viernes 9 de octubre de 2026, 9:45 a. m. en RD). */
-export const DATA_AS_OF = '2026-10-09T09:45:00-04:00';
+/**
+ * Momento en que se verificaron los datos del catálogo (domingo 11 de octubre de 2026, 6:10 p. m. en RD).
+ * Se usa para el primer pintado de la página; ya en el navegador, las fechas relativas usan el reloj real.
+ */
+export const DATA_AS_OF = '2026-10-11T18:10:00-04:00';
 export const TIME_ZONE = 'America/Santo_Domingo';
+
+/** "11 de octubre de 2026" */
+export function formatDay(iso: string): string {
+  return new Intl.DateTimeFormat('es-DO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: TIME_ZONE }).format(new Date(iso));
+}
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;

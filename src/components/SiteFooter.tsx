@@ -37,8 +37,9 @@ export function SiteFooter() {
           </nav>
         </div>
         <p className="fine">
-          LowKey no aloja instaladores ni vende claves: siempre te llevamos a la tienda oficial. Los precios pueden variar según tu
-          país; confirma en el sitio oficial. Prototipo con datos de ejemplo.
+          LowKey no aloja instaladores ni vende claves: siempre te llevamos a la tienda oficial. Los precios se verifican a mano en la
+          tienda de EE. UU. (en dólares) y pueden variar según tu país; confirma siempre en el sitio oficial. Los nombres de los juegos
+          pertenecen a sus titulares y se usan solo para identificarlos.
         </p>
       </div>
     </footer>

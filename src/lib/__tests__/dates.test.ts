@@ -1,5 +1,6 @@
+// Pruebas de etiquetas de fecha.
 import { describe, expect, it } from 'vitest';
-import { checkedLabel, daysLeft, expiryLabel, expiryTone, getNow } from '@/lib/dates';
+import { checkedLabel, daysLeft, expiryLabel, expiryTone, formatDay, getNow, DATA_AS_OF } from '@/lib/dates';
 
 const now = getNow();
 const H = 3_600_000;
@@ -28,7 +29,7 @@ describe('expiryLabel', () => {
   });
 
   it('fin de semana gratis muestra el día y la hora de cierre', () => {
-    expect(expiryLabel('2026-10-11T23:59:00-04:00', now, { weekend: true })).toBe('Termina dom 11:59 p. m.');
+    expect(expiryLabel('2026-10-14T23:59:00-04:00', now, { weekend: true })).toBe('Termina mié 11:59 p. m.');
   });
 });
 
@@ -45,10 +46,14 @@ describe('daysLeft y tono', () => {
   });
 });
 
-describe('checkedLabel', () => {
-  it('hoy, ayer y hace N días', () => {
-    expect(checkedLabel('2026-10-09T13:40:00Z', now)).toBe('hoy 9:40 a. m.');
-    expect(checkedLabel('2026-10-08T23:30:00Z', now)).toBe('ayer 7:30 p. m.');
-    expect(checkedLabel('2026-10-06T14:00:00Z', now)).toBe('hace 3 d');
+describe('checkedLabel y formatDay', () => {
+  it('hoy, ayer y hace N días (hora de RD)', () => {
+    expect(checkedLabel('2026-10-11T22:00:00Z', now)).toBe('hoy 6:00 p. m.');
+    expect(checkedLabel('2026-10-10T23:30:00Z', now)).toBe('ayer 7:30 p. m.');
+    expect(checkedLabel('2026-10-08T14:00:00Z', now)).toBe('hace 3 d');
+  });
+
+  it('formatea el día de la verificación', () => {
+    expect(formatDay(DATA_AS_OF)).toBe('11 de octubre de 2026');
   });
 });

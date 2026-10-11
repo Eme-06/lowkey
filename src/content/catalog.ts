@@ -1,3 +1,4 @@
+// Datos fijos del sitio: tiendas, países y monedas, niveles de PC y banner.
 import type { Banner, Country, EvidenceLevel, Store, StoreId, Tier } from '@/lib/types';
 
 export const SITE_NAME = 'LowKey';
@@ -5,7 +6,7 @@ export const SLOGAN = 'Grandes juegos, pequeños presupuestos';
 /** Dirección pública del sitio. Se define con NEXT_PUBLIC_SITE_URL al publicar. */
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://lowkey.example';
 
-/** Tiendas oficiales. Los enlaces de ejemplo apuntan a la portada de cada tienda. */
+/** Tiendas oficiales. Hoy solo hay precios verificados de Steam. */
 export const STORES: Record<StoreId, Store> = {
   steam: { id: 'steam', name: 'Steam', letter: 'S', color: '#2563eb', url: 'https://store.steampowered.com/' },
   gog: { id: 'gog', name: 'GOG', letter: 'G', color: '#7c3aed', url: 'https://www.gog.com/' },
@@ -14,17 +15,21 @@ export const STORES: Record<StoreId, Store> = {
   studio: { id: 'studio', name: 'Sitio del estudio', letter: 'R', color: '#0f766e', url: 'https://example.com/' },
 };
 
-/** Tasas de EJEMPLO (no reales). */
+/** Día y fuente de las tasas de cambio (ExchangeRate-API, datos del 11 de octubre de 2026). */
+export const RATES_AS_OF = '2026-10-11';
+export const RATES_SOURCE = 'ExchangeRate-API (open.er-api.com)';
+
+/** Tasas reales por 1 USD del día de la verificación. Sirven solo para mostrar equivalentes aproximados. */
 export const COUNTRIES: Country[] = [
-  { code: 'DO', name: 'República Dominicana', currency: 'DOP', currencyName: 'Peso dominicano', symbol: 'RD$', rate: 1, decimals: 0 },
-  { code: 'US', name: 'Estados Unidos', currency: 'USD', currencyName: 'Dólar estadounidense', symbol: 'US$', rate: 1 / 59.2, decimals: 2 },
-  { code: 'EU', name: 'Eurozona (España y más)', currency: 'EUR', currencyName: 'Euro', symbol: '€', rate: 1 / 64.5, decimals: 2 },
-  { code: 'MX', name: 'México', currency: 'MXN', currencyName: 'Peso mexicano', symbol: 'MX$', rate: 0.3, decimals: 0 },
-  { code: 'CO', name: 'Colombia', currency: 'COP', currencyName: 'Peso colombiano', symbol: 'COL$', rate: 66, decimals: 0 },
-  { code: 'AR', name: 'Argentina', currency: 'ARS', currencyName: 'Peso argentino', symbol: 'AR$', rate: 23.5, decimals: 0 },
-  { code: 'CL', name: 'Chile', currency: 'CLP', currencyName: 'Peso chileno', symbol: 'CLP$', rate: 15.6, decimals: 0 },
-  { code: 'PE', name: 'Perú', currency: 'PEN', currencyName: 'Sol peruano', symbol: 'S/', rate: 0.063, decimals: 2 },
-  { code: 'PA', name: 'Panamá', currency: 'USD', currencyName: 'Dólar estadounidense', symbol: 'US$', rate: 1 / 59.2, decimals: 2 },
+  { code: 'DO', name: 'República Dominicana', currency: 'DOP', currencyName: 'Peso dominicano', symbol: 'RD$', rate: 60.523185, decimals: 0 },
+  { code: 'US', name: 'Estados Unidos', currency: 'USD', currencyName: 'Dólar estadounidense', symbol: 'US$', rate: 1, decimals: 2 },
+  { code: 'EU', name: 'Eurozona (España y más)', currency: 'EUR', currencyName: 'Euro', symbol: '€', rate: 0.892438, decimals: 2 },
+  { code: 'MX', name: 'México', currency: 'MXN', currencyName: 'Peso mexicano', symbol: 'MX$', rate: 18.304854, decimals: 0 },
+  { code: 'CO', name: 'Colombia', currency: 'COP', currencyName: 'Peso colombiano', symbol: 'COL$', rate: 3236.681829, decimals: 0 },
+  { code: 'AR', name: 'Argentina', currency: 'ARS', currencyName: 'Peso argentino', symbol: 'AR$', rate: 1515.8766, decimals: 0 },
+  { code: 'CL', name: 'Chile', currency: 'CLP', currencyName: 'Peso chileno', symbol: 'CLP$', rate: 978.602338, decimals: 0 },
+  { code: 'PE', name: 'Perú', currency: 'PEN', currencyName: 'Sol peruano', symbol: 'S/', rate: 3.442249, decimals: 2 },
+  { code: 'PA', name: 'Panamá', currency: 'USD', currencyName: 'Dólar estadounidense', symbol: 'US$', rate: 1, decimals: 2 },
 ];
 export const DEFAULT_COUNTRY = COUNTRIES[0];
 
@@ -41,8 +46,8 @@ export const EVIDENCE_LABEL: Record<EvidenceLevel, string> = {
 };
 
 export const BANNERS: Banner[] = [
-  { slug: 'aurora-strike', tag: 'Nuevo lanzamiento', line: 'Acción espacial con partidas rápidas y cooperativo. Descuento de lanzamiento por tiempo limitado.' },
-  { slug: 'legado-de-hierro', tag: 'Superoferta · -85%', line: 'Estrategia por turnos con campañas largas, a precio de colmado. Solo hasta que se acabe la oferta.' },
-  { slug: 'caverna-pixel', tag: 'Gratis por tiempo limitado', line: 'Reclámalo gratis y consérvalo para siempre. Corre en equipos modestos.' },
-  { slug: 'velocidad-total', tag: 'Oferta del fin de semana · -70%', line: 'Carreras urbanas en dos tiendas: compara y llévate el mejor precio.' },
+  { slug: 'lost-in-play', tag: 'Mayor descuento ahora · -80%', line: 'Aventura de puzles dibujada a mano, con español disponible. Consulta cuándo termina la oferta.' },
+  { slug: 'celeste', tag: 'Superoferta · -75%', line: 'Plataformas de precisión que pide solo una gráfica integrada (Intel HD 4000), según la tienda.' },
+  { slug: 'terraria', tag: 'Oferta · -50%', line: 'Exploración y construcción en 2D. Pide solo 2,5 GB de RAM, según la tienda.' },
+  { slug: 'brawlhalla', tag: 'Gratis para jugar', line: 'Peleas multijugador gratuitas que piden 2 GB de RAM. Tiene compras opcionales dentro del juego.' },
 ];

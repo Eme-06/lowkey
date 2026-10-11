@@ -39,17 +39,23 @@ prototipo/         prototipo HTML original (referencia visual; ya no se usa)
 - **Next.js + TypeScript con exportación estática.** Sin servidor ni base de datos: el catálogo vive en archivos versionados.
 - **Estilos en CSS propio** (`src/app/globals.css`) con variables para el tema claro/oscuro. El plan original mencionaba Tailwind; se migraría solo si hace falta.
 - **Tema oscuro por defecto**, con opción de claro. La elección se guarda en el navegador.
-- **Precios regionales:** se muestra el precio real de la tienda cuando existe; si no, una conversión aproximada (≈) con tasas de ejemplo.
+- **Moneda base: dólares (USD).** Las tiendas verificadas cobran en USD. Los pesos dominicanos y otras monedas se muestran como equivalente aproximado (≈) con tasas reales del día de la verificación (`RATES_AS_OF` en `src/content/catalog.ts`). Si algún día se verifica un precio regional real, se guarda en `regional` y se muestra sin ≈.
 - **Sin APIs de terceros ni scraping.** Los precios se registran a mano con fuente y fecha, como pide el plan de negocio.
 - **Precarga de enlaces desactivada** (`prefetch={false}`): con esta versión de Next y la exportación estática generaba 404 de precarga.
 
-## Datos de ejemplo
+## De dónde salen los datos
 
-Los juegos, precios, fechas y tasas de cambio actuales son **ficticios**. La hora de referencia está en `src/lib/dates.ts` (`DATA_AS_OF`). Antes de publicar hay que sustituirlos por datos reales verificados y pasar `getNow()` a usar el reloj real.
+El catálogo actual (18 juegos de Steam) se verificó **a mano el 11 de octubre de 2026** leyendo la ficha oficial de cada juego en la tienda de EE. UU.: precio, descuento, fecha de fin de la oferta, requisitos mínimos y recomendados para Windows, idiomas y compras dentro del juego. Las descripciones están escritas por nosotros. Cada ficha guarda su `sourceUrl`, y cada precio su `checkedAt`.
+
+- Steam solo muestra el **día** en que termina una oferta; se asume el cierre habitual de las 10:00 (hora del Pacífico).
+- El nivel de gráfica (`gpu`) es un criterio editorial, explicado al inicio de `src/content/games.ts`.
+- No se usaron APIs ni raspado automático. Epic Games bloquea la lectura automática y GOG no muestra los precios de forma fiable, así que por ahora solo hay precios verificados de Steam.
+- Las ofertas vencidas se ocultan solas de los listados (con el reloj real del visitante). Aun así, **el catálogo hay que revisarlo y actualizarlo con frecuencia**: un precio que cambió y nadie corrigió es el mayor riesgo del sitio.
+- Las guías generales son texto editorial. La guía de Brawlhalla solo usa datos de la tienda y consejos generales: **no hay pruebas propias de LowKey** (por eso no hay fichas con "Probado por LowKey").
 
 ## Pendiente antes de publicar
 
-- Catálogo real de 20 fichas verificadas (fuente, fecha, región, moneda).
+- Más tiendas (GOG, Epic, itch.io) y juegos gratis para conservar o por tiempo limitado, verificados uno a uno.
 - Revisión legal de privacidad, cookies y términos (hoy son borradores).
 - Dominio y hosting compatible con uso comercial; definir `NEXT_PUBLIC_SITE_URL`.
 - Pruebas de accesibilidad y recorrido E2E en móvil.

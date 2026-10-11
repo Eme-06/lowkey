@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const best = bestOffer(game);
   return {
     title: game.title,
-    description: `${game.title}: ${game.blurb} Requisitos: RAM ${game.ramGb} GB. Compara el precio en tiendas oficiales.${best.priceDop === 0 ? ' Gratis.' : ''}`,
+    description: `${game.title}: ${game.blurb} Requisitos mínimos: ${game.requirements.min.ram} de RAM. ${best.priceUsd === 0 ? 'Gratis para jugar.' : `Desde US$ ${best.priceUsd!.toFixed(2)} en la tienda oficial.`}`,
   };
 }
 

@@ -1,6 +1,6 @@
+// Guías editoriales (generales y de un juego).
 import type { Guide } from '@/lib/types';
 
-/* Guías de EJEMPLO. Las guías de un juego real se escriben con ajustes probados por el equipo. */
 export const GUIDES: Guide[] = [
   {
     slug: 'como-saber-si-tu-pc-corre-un-juego', title: 'Cómo saber si tu PC corre un juego', type: 'general', minutes: 5,
@@ -9,28 +9,18 @@ export const GUIDES: Guide[] = [
       { heading: '1. Mira cuánta RAM tienes', text: 'En Windows pulsa Ctrl + Shift + Esc, abre la pestaña Rendimiento y entra en Memoria. Arriba a la derecha verás la RAM total, por ejemplo 4 GB u 8 GB.' },
       { heading: '2. Revisa tu procesador y tu gráfica', text: 'En la misma ventana, entra en CPU para ver el modelo del procesador y en GPU para ver la gráfica. Si solo aparece una (por ejemplo Intel HD o UHD Graphics), tu PC usa gráfica integrada.' },
       { heading: '3. Comprueba el espacio libre', text: 'Abre Este equipo y mira cuánto espacio libre tiene el disco donde instalarás el juego. Deja siempre unos GB de margen.' },
-      { heading: '4. Compara con los requisitos', text: 'En la ficha de cada juego separamos los mínimos y los recomendados. Si cumples los mínimos, el juego debería abrir; con los recomendados tendrás una experiencia más fluida.', list: ['Cumples los mínimos: probablemente corre, a calidad baja.', 'Cumples los recomendados: debería correr con más fluidez.', 'No cumples los mínimos: no lo recomendamos.'] },
-      { heading: '5. Recuerda: mínimos no es lo mismo que FPS', text: 'Los requisitos publicados indican si el juego abre, no cuántos fotogramas por segundo tendrás. Por eso, cuando probamos un juego, publicamos el equipo y los ajustes usados.' },
+      { heading: '4. Compara con los requisitos', text: 'En la ficha de cada juego mostramos los requisitos mínimos y recomendados que publica la tienda. Si cumples los mínimos, el juego debería abrir; con los recomendados tendrás una experiencia más fluida.', list: ['Cumples los mínimos: probablemente corre, a calidad baja.', 'Cumples los recomendados: debería correr con más fluidez.', 'No cumples los mínimos: no lo recomendamos.'] },
+      { heading: '5. Recuerda: mínimos no es lo mismo que FPS', text: 'Los requisitos publicados indican si el juego abre, no cuántos fotogramas por segundo tendrás. Por eso, cuando probemos un juego, publicaremos el equipo y los ajustes usados.' },
     ],
   },
   {
-    slug: 'ajustes-neon-drifters', title: 'Neon Drifters en una PC de 4 GB: ajustes que funcionan', type: 'juego', gameSlug: 'neon-drifters', minutes: 6,
-    description: 'Cómo configurar Neon Drifters para jugar fluido con gráfica integrada.', art: ['#16a34a', '#0e7490'],
+    slug: 'brawlhalla-en-una-pc-modesta', title: 'Brawlhalla en una PC modesta: qué pide la tienda y qué es opcional', type: 'juego', gameSlug: 'brawlhalla', minutes: 4,
+    description: 'Requisitos publicados, qué incluye gratis y consejos generales para ahorrar recursos.', art: ['#16a34a', '#0e7490'],
     sections: [
-      { heading: 'Antes de empezar', text: 'Neon Drifters pide 4 GB de RAM y gráfica integrada. Cierra el navegador y otros programas antes de jugar: con poca RAM es lo que más se nota.' },
-      { heading: 'Ajustes recomendados', text: 'Estos ajustes de ejemplo suelen dar el mejor equilibrio en equipos modestos:', list: ['Resolución: 1280 × 720.', 'Calidad gráfica: mínima; sombras desactivadas.', 'Límite de FPS: 30 si notas tirones.', 'Modo ventana sin bordes desactivado (pantalla completa).'] },
-      { heading: 'Si sigue yendo lento', text: 'Actualiza el controlador de la gráfica desde la web del fabricante y desactiva las aplicaciones que arrancan con Windows. Si aun así no corre bien, prueba un juego más ligero de nuestra lista de PC muy básica.' },
-      { heading: 'Nota importante', text: 'Estos ajustes son una guía de ejemplo. Los resultados cambian según tu equipo y no sustituyen a los requisitos oficiales.' },
-    ],
-  },
-  {
-    slug: 'rally-barrio-primeras-carreras', title: 'Rally Barrio: tus primeras carreras y cómo ahorrar al comprarlo', type: 'juego', gameSlug: 'rally-barrio', minutes: 7,
-    description: 'Controles básicos, consejos para ganar y dónde está más barato.', art: ['#10b981', '#065f46'],
-    sections: [
-      { heading: 'Controles básicos', text: 'Acelera y frena con las flechas o con W y S, y usa el freno de mano para las curvas cerradas de los barrios.' },
-      { heading: 'Consejos para ganar', text: 'Practica cada pista con calma antes de buscar tiempo:', list: ['Frena antes de la curva, no en la curva.', 'Usa el impulso solo en rectas largas.', 'Repite las pistas cortas para ganar monedas rápido.'] },
-      { heading: 'Dónde comprarlo', text: 'Rally Barrio está en varias tiendas oficiales con precios distintos. En su ficha comparamos GOG, Steam y Epic Games y marcamos el mejor precio para tu país.' },
-      { heading: 'Si tu PC es modesta', text: 'Corre con gráfica integrada. Baja la resolución a 720p y la calidad de efectos si ves tirones.' },
+      { heading: 'Qué pide la tienda', text: 'Según la ficha de Steam, Brawlhalla pide 2 GB de RAM y 800 MB de espacio como mínimo. Lo recomendado son 4 GB de RAM, 2 GB de espacio y una conexión de banda ancha. La tienda no indica procesador ni gráfica.' },
+      { heading: 'Es gratis, pero tiene compras', text: 'Se puede jugar sin pagar. La tienda ofrece de forma opcional paquetes de leyendas y cosméticos de pago; no los necesitas para empezar.', list: ['Gratis para jugar: sí.', 'Compras dentro del juego: sí, opcionales.', 'Español: disponible, según la tienda.'] },
+      { heading: 'Consejos generales para PC modestas', text: 'Son consejos habituales, no pruebas propias de LowKey:', list: ['Cierra el navegador y otros programas antes de jugar.', 'Si el juego va lento, baja la resolución o la calidad gráfica en sus opciones.', 'Mantén los controladores de la gráfica actualizados.', 'Juega con el equipo enchufado y bien ventilado.'] },
+      { heading: 'Dónde descargarlo', text: 'Descárgalo solo desde la tienda oficial. LowKey no aloja instaladores ni vende claves.' },
     ],
   },
   {
@@ -41,15 +31,6 @@ export const GUIDES: Guide[] = [
       { heading: 'Gratis por tiempo limitado', text: 'La tienda lo regala durante unos días. Si lo reclamas a tiempo, lo conservas para siempre aunque la promoción termine.' },
       { heading: 'Fin de semana gratis', text: 'Puedes jugarlo gratis durante el fin de semana, pero al terminar tendrías que comprarlo para seguir jugando. Es para probar, no para conservar.' },
       { heading: 'Free-to-play', text: 'Es gratis jugar, pero puede incluir compras opcionales dentro del juego. Fíjate en las limitaciones que indicamos en cada ficha.' },
-    ],
-  },
-  {
-    slug: 'colmado-rush-consejos', title: 'Colmado Rush: 6 consejos para ganar más rápido', type: 'juego', gameSlug: 'colmado-rush', minutes: 5,
-    description: 'Cómo organizar tu colmado y subir de nivel sin perder clientes.', art: ['#eab308', '#b45309'],
-    sections: [
-      { heading: 'Organiza antes de abrir', text: 'Coloca los productos más vendidos cerca del mostrador: cada segundo de espera cuenta.' },
-      { heading: 'Seis consejos rápidos', text: 'Lo que más ayuda en las primeras partidas:', list: ['Atiende primero a los clientes con prisa.', 'Mejora la nevera antes que la decoración.', 'No acumules fiado: baja tu caja.', 'Repón los productos antes de que se acaben.', 'Aprovecha la hora pico de la tarde.', 'Guarda monedas para el siguiente mejoramiento.'] },
-      { heading: 'Es ligero', text: 'Corre con 4 GB de RAM y gráfica integrada, así que no necesitas ajustes especiales.' },
     ],
   },
   {

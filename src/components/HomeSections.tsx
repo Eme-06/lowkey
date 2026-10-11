@@ -1,52 +1,51 @@
 'use client';
+// Secciones interactivas de la portada.
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { TIERS } from '@/content/catalog';
 import { GAMES } from '@/content/games';
-import { getNow } from '@/lib/dates';
+import { DATA_AS_OF, daysLeft, formatDay } from '@/lib/dates';
+import { gamesForMode, tierGames } from '@/lib/filters';
 import { GPU_RANK, bestOffer } from '@/lib/games';
-import { tierGames } from '@/lib/filters';
-import type { Game } from '@/lib/types';
+import type { Game, GameKind } from '@/lib/types';
 import { CarouselSection, SeeAllCard } from './Carousel';
 import { GameCard } from './GameCard';
 import { Icon } from './Icon';
 import { useApp } from './Providers';
 
-type FreeTab = 'all' | 'perm' | 'temp' | 'wk';
-const TABS: Array<[FreeTab, string]> = [
-  ['all', 'Todos'],
-  ['perm', 'Para siempre'],
-  ['temp', 'Temporal'],
-  ['wk', 'Fin de semana'],
-];
-const DAY = 86_400_000;
+const KIND_LABEL: Partial<Record<GameKind, string>> = { f2p: 'Gratis para jugar', perm: 'Para siempre', temp: 'Temporal', wk: 'Fin de semana' };
+const DEFAULT_CAP_USD = 10;
 
-/** Portada: eslogan, buscador por RAM, niveles de PC y carruseles de gratis, novedades y ofertas. */
+/** Portada: eslogan, buscador por RAM, niveles de PC y carruseles de gratis, ofertas que terminan pronto y ofertas baratas. */
 export function HomeSections() {
   const router = useRouter();
-  const { money } = useApp();
-  const now = getNow();
+  const { money, now } = useApp();
+  const fmt = (usd: number) => {
+    const m = money(usd);
+    return `${m.approx ? '≈' : ''}${m.text}`;
+  };
 
-  const [tab, setTab] = useState<FreeTab>('all');
+  const [tab, setTab] = useState<'all' | GameKind>('all');
   const [ram, setRam] = useState<number | null>(null);
   const [noGpu, setNoGpu] = useState(false);
-  const [maxDop, setMaxDop] = useState<number | null>(null);
+  const [maxUsd, setMaxUsd] = useState<number | null>(null);
   const [ramText, setRamText] = useState('');
 
   const passes = (g: Game) => (ram == null || g.ramGb <= ram) && (!noGpu || GPU_RANK[g.gpu] <= GPU_RANK.integrada);
-  const freeAll = GAMES.filter((g) => g.kind !== 'deal');
-  const dealsAll = GAMES.filter((g) => g.kind === 'deal');
+  const freeAll = gamesForMode(GAMES, 'free', now);
+  const dealsAll = gamesForMode(GAMES, 'deals', now);
+  const pcAll = gamesForMode(GAMES, 'pc', now);
 
-  const free = freeAll.filter((g) => (tab === 'all' || g.kind === tab) && passes(g));
-  const fresh = dealsAll
-    .filter((g) => Math.floor((now.getTime() - Date.parse(g.addedAt)) / DAY) <= 2 && passes(g))
-    .sort((a, b) => Date.parse(b.addedAt) - Date.parse(a.addedAt) || (bestOffer(b).discount ?? 0) - (bestOffer(a).discount ?? 0));
-  const cap = maxDop ?? 500;
+  const freeKinds = Array.from(new Set(freeAll.map((g) => g.kind)));
+  const free = freeAll.filter((g) => (tab === 'all' || g.kind === tab) && passes(g)).sort((a, b) => a.ramGb - b.ramGb);
+  const days = (g: Game) => daysLeft(bestOffer(g, now).validUntil, now) ?? Number.POSITIVE_INFINITY;
+  const ending = dealsAll.filter(passes).sort((a, b) => days(a) - days(b) || a.title.localeCompare(b.title, 'es')).slice(0, 8);
+  const cap = maxUsd ?? DEFAULT_CAP_USD;
   const deals = dealsAll
-    .filter((g) => bestOffer(g).priceDop! <= cap && passes(g))
-    .sort((a, b) => (bestOffer(b).discount ?? 0) - (bestOffer(a).discount ?? 0));
+    .filter((g) => bestOffer(g, now).priceUsd! <= cap && passes(g))
+    .sort((a, b) => (bestOffer(b, now).discount ?? 0) - (bestOffer(a, now).discount ?? 0));
 
   const filterNote = [ram != null ? `hasta ${ram} GB de RAM` : '', noGpu ? 'sin GPU dedicada' : ''].filter(Boolean).join(' · ');
 
@@ -60,19 +59,18 @@ export function HomeSections() {
     setRam(null);
   };
 
-  const dealsHref = `/ofertas/?max=${maxDop ?? 500}`;
+  const dealsHref = `/ofertas/?max=${cap}`;
 
   return (
     <>
       <section className="hero-lite" id="buscar">
         <div className="container">
-          <span className="eyebrow">Octubre 2026 · Precios verificados a mano</span>
+          <span className="eyebrow">Precios verificados a mano el {formatDay(DATA_AS_OF)}</span>
           <h1>
             Grandes juegos, <em>pequeños presupuestos</em>
           </h1>
           <p className="lead">
-            Juegos gratis para conservar, promociones por tiempo limitado y ofertas que se ajustan a tu presupuesto. Consulta los
-            requisitos, la región y la moneda de cada oferta.
+            Juegos gratis y ofertas que corren en PCs modestas, con los requisitos que publica la tienda, la fecha de revisión y el precio en tu moneda.
           </p>
           <form className="searchbar" role="search" onSubmit={onSubmit}>
             <Icon name="search" size={20} />
@@ -94,8 +92,8 @@ export function HomeSections() {
             <Link prefetch={false} className="chip" href="/gratis/">
               Gratis
             </Link>
-            <button type="button" className="chip" aria-pressed={maxDop === 300} onClick={() => setMaxDop(maxDop === 300 ? null : 300)}>
-              Bajo {money(300).text}
+            <button type="button" className="chip" aria-pressed={maxUsd === 5} onClick={() => setMaxUsd(maxUsd === 5 ? null : 5)}>
+              Bajo {fmt(5)}
             </button>
           </div>
         </div>
@@ -118,7 +116,7 @@ export function HomeSections() {
                 <h3>{t.name}</h3>
                 <p>{t.description}</p>
                 <span className="count">
-                  Ver {tierGames(GAMES, t).length} juegos <Icon name="arrow" size={16} />
+                  Ver {tierGames(pcAll, t).length} juegos <Icon name="arrow" size={16} />
                 </span>
               </Link>
             ))}
@@ -129,16 +127,21 @@ export function HomeSections() {
       <CarouselSection
         id="gratis"
         title="Gratis ahora"
-        subtitle={filterNote ? `Mostrando ${free.length} juego${free.length === 1 ? '' : 's'} · ${filterNote}` : 'Distinguimos lo que conservas de lo que solo puedes probar.'}
+        subtitle={filterNote ? `Mostrando ${free.length} juego${free.length === 1 ? '' : 's'} · ${filterNote}` : 'Juegos gratis para jugar, con sus compras opcionales a la vista.'}
         seeAllHref="/gratis/"
         controls={
-          <div className="tabs" role="tablist" aria-label="Tipo de gratuidad" style={{ marginBottom: 18 }}>
-            {TABS.map(([id, label]) => (
-              <button key={id} type="button" className="chip" role="tab" aria-pressed={tab === id} onClick={() => setTab(id)}>
-                {label}
+          freeKinds.length > 1 ? (
+            <div className="tabs" role="tablist" aria-label="Tipo de gratuidad" style={{ marginBottom: 18 }}>
+              <button type="button" className="chip" role="tab" aria-pressed={tab === 'all'} onClick={() => setTab('all')}>
+                Todos
               </button>
-            ))}
-          </div>
+              {freeKinds.map((k) => (
+                <button key={k} type="button" className="chip" role="tab" aria-pressed={tab === k} onClick={() => setTab(k)}>
+                  {KIND_LABEL[k]}
+                </button>
+              ))}
+            </div>
+          ) : undefined
         }
       >
         {free.length ? (
@@ -155,22 +158,22 @@ export function HomeSections() {
         )}
       </CarouselSection>
 
-      <CarouselSection id="novedades" title="Novedades y recién publicadas" subtitle="Lanzamientos nuevos y ofertas que acaban de salir." seeAllHref="/ofertas/?orden=nuevos">
-        {fresh.length ? (
+      <CarouselSection id="terminan-pronto" title="Terminan pronto" subtitle="Las ofertas que vencen antes. Revisa la fecha en cada tarjeta." seeAllHref="/ofertas/?orden=vence">
+        {ending.length ? (
           <>
-            {fresh.map((g) => (
+            {ending.map((g) => (
               <GameCard key={g.slug} game={g} />
             ))}
-            <SeeAllCard href="/ofertas/?orden=nuevos" title="Ver todo" subtitle={`${dealsAll.length} ofertas`} />
+            <SeeAllCard href="/ofertas/?orden=vence" title="Ver todo" subtitle={`${dealsAll.length} ofertas`} />
           </>
         ) : (
           <p className="empty" style={{ flex: 1 }}>
-            No hay novedades con esos filtros.
+            No hay ofertas con esos filtros.
           </p>
         )}
       </CarouselSection>
 
-      <CarouselSection id="ofertas" title={`Ofertas bajo ${money(cap).text}`} subtitle="Descuento comprobado, tienda y vigencia a la vista." seeAllHref={dealsHref}>
+      <CarouselSection id="ofertas" title={`Ofertas bajo ${fmt(cap)}`} subtitle="Descuento comprobado, tienda y vigencia a la vista." seeAllHref={dealsHref}>
         {deals.length ? (
           <>
             {deals.map((g) => (

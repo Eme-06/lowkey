@@ -1,11 +1,11 @@
 'use client';
+// Listado con filtros (ofertas, gratis y PC modesta).
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { STORES, TIERS } from '@/content/catalog';
 import { GAMES } from '@/content/games';
-import { getNow } from '@/lib/dates';
 import {
   SORTS,
   defaultFilters,
@@ -23,27 +23,27 @@ import { GameCard } from './GameCard';
 import { Icon } from './Icon';
 import { useApp } from './Providers';
 
-const FREE_TYPES: Array<[FreeType, string]> = [['all', 'Todos'], ['perm', 'Para siempre'], ['temp', 'Temporal'], ['wk', 'Fin de semana'], ['f2p', 'Free-to-play']];
+const FREE_TYPES: Array<[FreeType, string]> = [['all', 'Todos'], ['f2p', 'Gratis para jugar'], ['perm', 'Para siempre'], ['temp', 'Temporal'], ['wk', 'Fin de semana']];
 const KINDS: Array<[KindFilter, string]> = [['all', 'Todos'], ['free', 'Gratis'], ['deal', 'En oferta']];
-const DISCS = [0, 20, 40, 60, 80];
-const PRICES: Array<number | null> = [null, 150, 300, 500, 1000];
-const RAMS = [2, 4, 6, 8, 12, 16];
+const DISCS = [0, 25, 50, 75];
+/** Topes de precio en dólares (la moneda de las tiendas). */
+const PRICES: Array<number | null> = [null, 3, 5, 10, 20];
+const RAMS = [1, 2, 4, 6, 8, 12, 16];
 
 const COPY: Record<ListMode, { crumb: string; title: string; desc: string; noun: [string, string] }> = {
   deals: { crumb: 'Ofertas', title: 'Todas las ofertas', desc: 'Juegos con descuento comprobado en tiendas oficiales. Filtra por tienda, descuento, precio y por lo que corre en tu PC.', noun: ['oferta', 'ofertas'] },
-  free: { crumb: 'Juegos gratis', title: 'Juegos gratis', desc: 'Gratis para siempre, por tiempo limitado, fines de semana gratis y free-to-play. Te decimos cuáles conservas y cuáles son solo para probar.', noun: ['juego gratis', 'juegos gratis'] },
+  free: { crumb: 'Juegos gratis', title: 'Juegos gratis', desc: 'Juegos gratuitos de tiendas oficiales, con sus compras opcionales y requisitos a la vista.', noun: ['juego gratis', 'juegos gratis'] },
   pc: { crumb: 'PC modesta', title: 'Juegos para una PC modesta', desc: 'Elige el nivel de tu PC y mira todo lo que puede correr.', noun: ['juego', 'juegos'] },
 };
 
 function filtersFromParams(mode: ListMode, p: URLSearchParams): Filters {
   const f = defaultFilters(mode);
   const num = (k: string) => {
-    const v = parseInt(p.get(k) ?? '', 10);
+    const v = parseFloat(p.get(k) ?? '');
     return Number.isFinite(v) && v > 0 ? v : null;
   };
-  f.maxDop = num('max');
+  f.maxUsd = num('max');
   f.ram = num('ram');
-  if (p.get('nuevo') === '1') f.onlyNew = true;
   const tipo = p.get('tipo');
   if (FREE_TYPES.some(([id]) => id === tipo)) f.type = tipo as FreeType;
   const orden = p.get('orden');
@@ -77,20 +77,26 @@ function toggle<T>(list: T[], v: T): T[] {
 
 export function Listing({ mode }: { mode: ListMode }) {
   const params = useSearchParams();
-  const { money } = useApp();
-  const now = getNow();
+  const { money, now } = useApp();
+  const fmt = (usd: number) => {
+    const m = money(usd);
+    return `${m.approx ? '≈' : ''}${m.text}`;
+  };
   const [f, setF] = useState<Filters>(() => filtersFromParams(mode, new URLSearchParams(params.toString())));
   const [drawer, setDrawer] = useState(false);
   const patch = (p: Partial<Filters>) => setF((cur) => ({ ...cur, ...p }));
 
   const tier = TIERS.find((t) => t.id === f.tier)!;
   const copy = COPY[mode];
-  const base = useMemo(() => (mode === 'pc' ? tierGames(GAMES, tier) : gamesForMode(GAMES, mode)), [mode, tier]);
+  const active = useMemo(() => gamesForMode(GAMES, mode, now), [mode, now]);
+  const base = useMemo(() => (mode === 'pc' ? tierGames(active, tier) : active), [mode, active, tier]);
   const list = useMemo(() => filterAndSort(GAMES, f, mode, tier, now), [f, mode, tier, now]);
 
-  const stores = useMemo(() => uniq(gamesForMode(GAMES, mode).flatMap((g) => g.offers.filter((o) => o.available).map((o) => o.store))).sort(), [mode]);
-  const genres = useMemo(() => uniq(gamesForMode(GAMES, mode).map((g) => g.genre)).sort(), [mode]);
-  const storeCount = (s: StoreId) => gamesForMode(GAMES, mode).filter((g) => g.offers.some((o) => o.available && o.store === s)).length;
+  const stores = useMemo(() => uniq(active.flatMap((g) => g.offers.filter((o) => o.available).map((o) => o.store))).sort(), [active]);
+  const genres = useMemo(() => uniq(active.map((g) => g.genre)).sort((a, b) => a.localeCompare(b, 'es')), [active]);
+  const storeCount = (s: StoreId) => active.filter((g) => g.offers.some((o) => o.available && o.store === s)).length;
+  // Solo se ofrecen los tipos de gratuidad que existen hoy en el catálogo.
+  const freeTypes = FREE_TYPES.filter(([id]) => id === 'all' || active.some((g) => g.kind === id));
 
   const title = mode === 'pc' ? `Juegos para una PC ${tier.name.toLowerCase()}` : copy.title;
   const desc =
@@ -120,25 +126,28 @@ export function Listing({ mode }: { mode: ListMode }) {
 
   const clearAll = () => setF((cur) => ({ ...defaultFilters(mode, cur.tier), sort: cur.sort }));
 
-  type Active = { key: string; label: string; clear: () => void };
-  const active: Active[] = [];
-  if (f.q.trim()) active.push({ key: 'q', label: `“${f.q.trim()}”`, clear: () => patch({ q: '' }) });
-  f.stores.forEach((s) => active.push({ key: `s-${s}`, label: STORES[s].name, clear: () => patch({ stores: f.stores.filter((x) => x !== s) }) }));
-  f.genres.forEach((g) => active.push({ key: `g-${g}`, label: g, clear: () => patch({ genres: f.genres.filter((x) => x !== g) }) }));
-  if (mode === 'deals' && f.disc) active.push({ key: 'disc', label: `${f.disc} % o más`, clear: () => patch({ disc: 0 }) });
-  if (mode !== 'free' && f.maxDop) active.push({ key: 'max', label: `Hasta ${money(f.maxDop).text}`, clear: () => patch({ maxDop: null }) });
-  if (mode === 'free' && f.type !== 'all') active.push({ key: 'type', label: FREE_TYPES.find(([id]) => id === f.type)![1], clear: () => patch({ type: 'all' }) });
-  if (mode === 'pc' && f.kind2 !== 'all') active.push({ key: 'kind', label: KINDS.find(([id]) => id === f.kind2)![1], clear: () => patch({ kind2: 'all' }) });
-  if (mode !== 'pc' && f.ram != null) active.push({ key: 'ram', label: `Hasta ${f.ram} GB de RAM`, clear: () => patch({ ram: null }) });
-  if (mode !== 'pc' && f.noGpu) active.push({ key: 'gpu', label: 'Sin GPU dedicada', clear: () => patch({ noGpu: false }) });
-  if (f.onlyNew) active.push({ key: 'new', label: 'Nuevos lanzamientos', clear: () => patch({ onlyNew: false }) });
-  if (f.soon) active.push({ key: 'soon', label: 'Vence pronto', clear: () => patch({ soon: false }) });
+  type Chip = { key: string; label: string; clear: () => void };
+  const chips: Chip[] = [];
+  if (f.q.trim()) chips.push({ key: 'q', label: `“${f.q.trim()}”`, clear: () => patch({ q: '' }) });
+  f.stores.forEach((s) => chips.push({ key: `s-${s}`, label: STORES[s].name, clear: () => patch({ stores: f.stores.filter((x) => x !== s) }) }));
+  f.genres.forEach((g) => chips.push({ key: `g-${g}`, label: g, clear: () => patch({ genres: f.genres.filter((x) => x !== g) }) }));
+  if (mode === 'deals' && f.disc) chips.push({ key: 'disc', label: `${f.disc} % o más`, clear: () => patch({ disc: 0 }) });
+  if (mode !== 'free' && f.maxUsd) chips.push({ key: 'max', label: `Hasta ${fmt(f.maxUsd)}`, clear: () => patch({ maxUsd: null }) });
+  if (mode === 'free' && f.type !== 'all') chips.push({ key: 'type', label: FREE_TYPES.find(([id]) => id === f.type)![1], clear: () => patch({ type: 'all' }) });
+  if (mode === 'pc' && f.kind2 !== 'all') chips.push({ key: 'kind', label: KINDS.find(([id]) => id === f.kind2)![1], clear: () => patch({ kind2: 'all' }) });
+  if (mode !== 'pc' && f.ram != null) chips.push({ key: 'ram', label: `Hasta ${f.ram} GB de RAM`, clear: () => patch({ ram: null }) });
+  if (mode !== 'pc' && f.noGpu) chips.push({ key: 'gpu', label: 'Sin GPU dedicada', clear: () => patch({ noGpu: false }) });
+  if (f.soon) chips.push({ key: 'soon', label: 'Vence pronto', clear: () => patch({ soon: false }) });
+
+  const priceOptions = PRICES.map((p): [number | null, string] => [p, p == null ? 'Sin límite' : `Hasta ${fmt(p)}`]);
 
   return (
     <>
       <main className="container">
         <div className="crumbs">
-          <Link prefetch={false} href="/">Inicio</Link>
+          <Link prefetch={false} href="/">
+            Inicio
+          </Link>
           <span>/</span>
           <b>{copy.crumb}</b>
         </div>
@@ -156,7 +165,7 @@ export function Listing({ mode }: { mode: ListMode }) {
                 </span>
                 <h3>{t.name}</h3>
                 <p>{t.description}</p>
-                <span className="count">{tierGames(GAMES, t).length} juegos</span>
+                <span className="count">{tierGames(gamesForMode(GAMES, 'pc', now), t).length} juegos</span>
               </button>
             ))}
           </div>
@@ -179,7 +188,7 @@ export function Listing({ mode }: { mode: ListMode }) {
             ))}
           </select>
           <button className="btn btn-outline filter-btn" type="button" onClick={() => setDrawer(true)}>
-            <Icon name="filter" /> Filtros {active.length ? `(${active.length})` : ''}
+            <Icon name="filter" /> Filtros {chips.length ? `(${chips.length})` : ''}
           </button>
         </div>
 
@@ -193,33 +202,27 @@ export function Listing({ mode }: { mode: ListMode }) {
             </div>
 
             {mode === 'deals' && (
-              <>
-                <div className="f-group">
-                  <h3>Descuento mínimo</h3>
-                  <ChipGroup options={DISCS.map((d): [number, string] => [d, d ? `${d} %+` : 'Todos'])} value={f.disc} onChange={(v) => patch({ disc: v })} />
-                </div>
-                <div className="f-group">
-                  <h3>Precio máximo</h3>
-                  <ChipGroup options={PRICES.map((p): [number | null, string] => [p, p == null ? 'Sin límite' : `Hasta ${money(p).text}`])} value={f.maxDop} onChange={(v) => patch({ maxDop: v })} />
-                </div>
-              </>
+              <div className="f-group">
+                <h3>Descuento mínimo</h3>
+                <ChipGroup options={DISCS.map((d): [number, string] => [d, d ? `${d} %+` : 'Todos'])} value={f.disc} onChange={(v) => patch({ disc: v })} />
+              </div>
             )}
             {mode === 'pc' && (
-              <>
-                <div className="f-group">
-                  <h3>Qué mostrar</h3>
-                  <ChipGroup options={KINDS} value={f.kind2} onChange={(v) => patch({ kind2: v })} />
-                </div>
-                <div className="f-group">
-                  <h3>Precio máximo</h3>
-                  <ChipGroup options={PRICES.map((p): [number | null, string] => [p, p == null ? 'Sin límite' : `Hasta ${money(p).text}`])} value={f.maxDop} onChange={(v) => patch({ maxDop: v })} />
-                </div>
-              </>
+              <div className="f-group">
+                <h3>Qué mostrar</h3>
+                <ChipGroup options={KINDS} value={f.kind2} onChange={(v) => patch({ kind2: v })} />
+              </div>
             )}
             {mode === 'free' && (
               <div className="f-group">
                 <h3>Tipo</h3>
-                <ChipGroup options={FREE_TYPES} value={f.type} onChange={(v) => patch({ type: v })} />
+                <ChipGroup options={freeTypes} value={f.type} onChange={(v) => patch({ type: v })} />
+              </div>
+            )}
+            {mode !== 'free' && (
+              <div className="f-group">
+                <h3>Precio máximo</h3>
+                <ChipGroup options={priceOptions} value={f.maxUsd} onChange={(v) => patch({ maxUsd: v })} />
               </div>
             )}
 
@@ -269,12 +272,6 @@ export function Listing({ mode }: { mode: ListMode }) {
             <div className="f-group">
               <h3>Más</h3>
               <div className="f-opts">
-                {mode === 'deals' && (
-                  <label className="check">
-                    <input type="checkbox" checked={f.onlyNew} onChange={(e) => patch({ onlyNew: e.target.checked })} />
-                    Solo nuevos lanzamientos
-                  </label>
-                )}
                 <label className="check">
                   <input type="checkbox" checked={f.soon} onChange={(e) => patch({ soon: e.target.checked })} />
                   Vence en 3 días o menos
@@ -290,9 +287,9 @@ export function Listing({ mode }: { mode: ListMode }) {
           </aside>
 
           <section aria-live="polite">
-            {active.length > 0 && (
+            {chips.length > 0 && (
               <div className="active-f">
-                {active.map((a) => (
+                {chips.map((a) => (
                   <button key={a.key} type="button" aria-label={`Quitar filtro ${a.label}`} onClick={a.clear}>
                     {a.label}
                     <Icon name="close" size={14} />
@@ -305,7 +302,7 @@ export function Listing({ mode }: { mode: ListMode }) {
                 Mostrando <b>{list.length}</b> de {base.length} {copy.noun[1]}
                 {mode === 'pc' ? ' que corren en este nivel' : ''}
               </span>
-              <span>{active.length ? '' : 'Sin filtros activos'}</span>
+              <span>{chips.length ? '' : 'Sin filtros activos'}</span>
             </div>
             <div className="results">
               {list.length ? (
