@@ -1,0 +1,10 @@
+# dependencias y compilación
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# local
+.env*.local
+.DS_Store

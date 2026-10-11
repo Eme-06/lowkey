@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PC modesta · LowKey</title>
+  <meta name="description" content="Juegos que corren en tu PC según su nivel: muy básica, básica o intermedia, con requisitos publicados.">
+  <meta name="theme-color" content="#0b0f0d">
+  <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('lowkey-theme')==='light'?'light':'dark')}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body data-list="pc">
+  <div id="site-header"></div>
+
+  <main class="container">
+    <div class="crumbs"><a href="index.html">Inicio</a><span>/</span><b>PC modesta</b></div>
+    <div class="page-head">
+      <h1 id="pc-title">Juegos para una PC modesta</h1>
+      <p id="pc-desc">Elige el nivel de tu PC y mira todo lo que puede correr.</p>
+    </div>
+    <div class="tier-grid tier-switch" id="tier-switch" role="group" aria-label="Nivel de tu PC"></div>
+    <div class="toolbar">
+      <label class="search-lite"><span id="ico-s"></span><span class="sr-only">Buscar por nombre o género</span><input id="q" type="search" placeholder="Buscar por nombre o género" autocomplete="off"></label>
+      <label class="sr-only" for="sort">Ordenar por</label>
+      <select id="sort" class="select"></select>
+      <button class="btn btn-outline filter-btn" id="open-filters" type="button"><span id="ico-f"></span> Filtros <span id="f-count"></span></button>
+    </div>
+    <div class="list-layout">
+      <aside class="filters" id="filters" aria-label="Filtros"></aside>
+      <section aria-live="polite">
+        <div class="active-f" id="active-f"></div>
+        <div class="results-bar" id="results-bar"></div>
+        <div class="results" id="results"></div>
+      </section>
+    </div>
+  </main>
+  <div class="f-backdrop" id="f-backdrop"></div>
+
+  <div id="site-footer"></div>
+  <div id="mobile-tabs"></div>
+
+  <script src="assets/app.js"></script>
+  <script src="assets/lista.js"></script>
+</body>
+</html>
