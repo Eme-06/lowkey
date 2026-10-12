@@ -1,9 +1,16 @@
-# Cloudflare Pages: sitio estático (carpeta out/) + función /api/offers (carpeta functions/).
+# Cloudflare Worker con archivos estáticos: sitio (carpeta out/) + API /api/offers (worker/index.ts).
 # Estas variables son PÚBLICAS por diseño: la clave "publishable" de Supabase va en el navegador y solo puede leer
 # lo que permiten las políticas de seguridad (RLS). NUNCA pongas aquí la clave secreta de servicio de Supabase.
 name = "lowkey"
+main = "worker/index.ts"
 compatibility_date = "2026-10-01"
-pages_build_output_dir = "./out"
+
+[assets]
+directory = "./out"
+binding = "ASSETS"
+# Las rutas /api/* pasan primero por el Worker; el resto lo sirve Cloudflare directamente (gratis e ilimitado).
+run_worker_first = ["/api/*"]
+not_found_handling = "404-page"
 
 [vars]
 SUPABASE_URL = "https://dtlnzppmxitidamfykhi.supabase.co"

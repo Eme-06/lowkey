@@ -15,6 +15,7 @@ import {
   type OfferDto,
   type OffersPayload,
 } from '@/lib/offers-api';
+import worker, { handleApi } from '../../../worker/index';
 
 const row = (over: Record<string, unknown> = {}) => ({
   game_slug: 'celeste', store_id: 'steam', region: 'US', currency: 'USD', price_cents: 499, old_price_cents: 1999, discount: 75,
@@ -77,6 +78,13 @@ describe('fetchOffers', () => {
     expect(url).toContain('region=eq.US');
     expect(url).not.toContain('//rest');
     expect(init.headers).toMatchObject({ apikey: 'sb_publishable_test', authorization: 'Bearer sb_publishable_test' });
+  });
+
+  it('llama a fetch sin `this` (en Cloudflare, usarlo como método falla con "Illegal invocation")', async () => {
+    let usedThis: unknown = 'sin llamar';
+    const strict = function (this: unknown) { usedThis = this; return Promise.resolve(new Response('[]')); } as unknown as typeof fetch;
+    await fetchOffers(opts(strict));
+    expect(usedThis).toBeUndefined();
   });
 
   it('codifica el país en la URL', async () => {
@@ -239,7 +247,7 @@ describe('seguridad de claves', () => {
     readdirSync(join(root, dir), { recursive: true })
       .map((f) => join(dir, String(f)))
       .filter((f) => statSync(join(root, f)).isFile() && !/__tests__|\.(jpg|png|webp|ico)$/.test(f));
-  const webFiles = [...files('src'), ...files('functions'), ...files('public'), 'wrangler.toml'];
+  const webFiles = [...files('src'), ...files('worker'), ...files('public'), 'wrangler.toml'];
 
   it('el código web no menciona ni contiene la clave de servicio', () => {
     for (const f of webFiles) {
@@ -262,10 +270,56 @@ describe('seguridad de claves', () => {
     const t = readFileSync(join(root, 'wrangler.toml'), 'utf8');
     expect(t).toMatch(/SUPABASE_PUBLISHABLE_KEY = "sb_publishable_/);
     expect(t).toMatch(/SUPABASE_URL = "https:\/\/[a-z0-9]+\.supabase\.co"/);
-    expect(t).toMatch(/pages_build_output_dir = "\.\/out"/);
   });
 
-  it('las rutas de función se limitan a /api/*', () => {
-    expect(JSON.parse(readFileSync(join(root, 'public', '_routes.json'), 'utf8'))).toEqual({ version: 1, include: ['/api/*'], exclude: [] });
+  it('el Worker publica la carpeta out/ y solo pasa por /api/* antes que los archivos estáticos', () => {
+    const t = readFileSync(join(root, 'wrangler.toml'), 'utf8');
+    expect(t).toMatch(/^main = "worker\/index\.ts"/m);
+    expect(t).toMatch(/directory = "\.\/out"/);
+    expect(t).toMatch(/binding = "ASSETS"/);
+    expect(t).toMatch(/run_worker_first = \["\/api\/\*"\]/);
+    expect(t).not.toMatch(/pages_build_output_dir/);
+  });
+});
+
+describe('Worker (worker/index.ts)', () => {
+  const env = { ASSETS: { fetch: async () => new Response('estatico') }, SUPABASE_URL: 'https://abc.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test' };
+  const ctx = { waitUntil: () => {} };
+  const cache = () => {
+    const m = new Map<string, Response>();
+    return { match: async (r: Request) => m.get(r.url)?.clone(), put: async (r: Request, res: Response) => void m.set(r.url, res.clone()) };
+  };
+  const call = (path: string, init?: RequestInit, e: typeof env = env) => handleApi(new Request(`https://lowkey.test${path}`, init), e, ctx, cache());
+
+  it('responde la API con las ofertas del origen y las cabeceras de caché', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([row()]), { status: 200 })));
+    const r = await call('/api/offers');
+    expect(r.status).toBe(200);
+    expect(r.headers.get('x-lowkey-cache')).toBe('MISS');
+    expect(((await r.json()) as OffersPayload).offers).toHaveLength(1);
+    const barra = await call('/api/offers/?region=us');
+    expect(barra.status).toBe(200);
+    vi.unstubAllGlobals();
+  });
+
+  it('valida el país, el método y la ruta', async () => {
+    expect((await call('/api/offers?region=USA')).status).toBe(400);
+    expect((await call('/api/offers', { method: 'POST' })).status).toBe(405);
+    expect((await call('/api/otra-cosa')).status).toBe(404);
+  });
+
+  it('avisa si falta la configuración pública', async () => {
+    expect((await call('/api/offers', undefined, { ...env, SUPABASE_URL: '' })).status).toBe(500);
+  });
+
+  it('si Supabase falla y no hay copia, responde 503', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 500 })));
+    expect((await call('/api/offers')).status).toBe(503);
+    vi.unstubAllGlobals();
+  });
+
+  it('el resto de rutas las sirve el sitio estático', async () => {
+    const res = await worker.fetch(new Request('https://lowkey.test/ofertas/'), env, ctx);
+    expect(await res.text()).toBe('estatico');
   });
 });

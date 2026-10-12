@@ -106,7 +106,9 @@ export async function fetchOffers(o: FetchOffersOptions): Promise<OfferDto[]> {
   const url = `${o.supabaseUrl.replace(/\/+$/, '')}/rest/v1/offers_public?select=${COLUMNS}&region=eq.${encodeURIComponent(o.region)}&order=game_slug.asc,store_id.asc&limit=1000`;
   let res: Response;
   try {
-    res = await o.fetch(url, {
+    // Se separa de `o` a propósito: en Cloudflare, llamar a `fetch` como método de un objeto falla con "Illegal invocation".
+    const doFetch = o.fetch;
+    res = await doFetch(url, {
       headers: { apikey: o.key, authorization: `Bearer ${o.key}`, accept: 'application/json' },
       signal: AbortSignal.timeout(o.timeoutMs ?? 8000),
     });
@@ -192,6 +194,7 @@ export async function serveOffers(region: string, d: ServeDeps): Promise<Respons
     const fresh = await refresh();
     return respond(fresh.body, fresh.at, 'MISS');
   } catch (e) {
+    console.error('offers-api: no se pudo refrescar', e instanceof Error ? `${e.name}: ${e.message}` : String(e)); // solo en el registro del servidor
     if (cachedBody !== null && age < OFFERS_STALE_IF_ERROR_MS) return respond(cachedBody, cachedAt, 'STALE', 'public, max-age=30');
     return errorResponse(503, e instanceof UpstreamError ? 'Las ofertas no están disponibles ahora mismo' : 'Error interno');
   }

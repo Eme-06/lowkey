@@ -14,7 +14,7 @@ npm run typecheck  # comprobación de tipos
 npm run build      # genera el sitio estático en la carpeta out/
 ```
 
-El resultado de `npm run build` es un sitio 100 % estático (carpeta `out/`), listo para Cloudflare Pages u otro hosting de archivos.
+El resultado de `npm run build` es un sitio 100 % estático (carpeta `out/`), y se publica como un Worker de Cloudflare con archivos estáticos (ver `wrangler.toml`).
 
 ## Estructura
 
@@ -32,13 +32,14 @@ prototipo/         prototipo HTML original (referencia visual; ya no se usa)
 
 ## API de ofertas (Fase 4)
 
-`GET /api/offers?region=US` devuelve `{ generatedAt, region, offers[] }` con las ofertas vigentes de un país (por defecto `US`). Es una función de Cloudflare Pages (`functions/api/offers.ts`) con la lógica en `src/lib/offers-api.ts`.
+`GET /api/offers?region=US` devuelve `{ generatedAt, region, offers[] }` con las ofertas vigentes de un país (por defecto `US`). Es un Worker de Cloudflare (`worker/index.ts`) con la lógica en `src/lib/offers-api.ts`; el resto de rutas las sirve como archivos estáticos desde `out/`.
 
 - Lee la vista `offers_public` de Supabase **solo con la clave pública**; la seguridad por filas decide qué se ve. La clave de servicio no existe en el código web (una prueba lo vigila).
 - Caché en el borde: 10 min fresca; de 10 min a 1 h se sirve al instante y se refresca en segundo plano; si Supabase cae, se sirve la última copia buena hasta 24 h. Sin copia, responde 503 y la web usa su copia estática.
 - Cabeceras útiles: `x-lowkey-cache` (`HIT`, `MISS` o `STALE`) y `x-generated-at`.
-- Configuración pública en `wrangler.toml`. `public/_routes.json` limita la función a `/api/*`.
-- **Aún no está desplegada:** falta crear el proyecto de Cloudflare Pages (ver "Pendiente antes de publicar").
+- Configuración pública en `wrangler.toml`; `run_worker_first = ["/api/*"]` hace que solo la API pase por el Worker y las páginas se sirvan como archivos estáticos.
+- Se probó con el simulador oficial (`npx wrangler dev`) contra la base de datos real. Esa prueba descubrió un fallo de Cloudflare ("Illegal invocation" al usar `fetch` como método) que ya está corregido y cubierto por una prueba.
+- Para verla en local: `npm run build` y luego `npx wrangler dev`.
 
 ## Cómo añadir o cambiar un juego
 
@@ -77,7 +78,7 @@ El catálogo actual (18 juegos de Steam) se verificó **a mano el 11 de octubre 
 - Más tiendas (GOG, Epic, itch.io) y juegos gratis para conservar o por tiempo limitado, verificados uno a uno.
 - Revisión legal de privacidad, cookies y términos (hoy son borradores).
 - Dominio y hosting compatible con uso comercial; definir `NEXT_PUBLIC_SITE_URL`.
-- Crear el proyecto de Cloudflare Pages (conectar este repositorio, comando `npm run build`, carpeta `out`) para que `/api/offers` quede en línea.
+- Publicar en Cloudflare: proyecto tipo **Worker** conectado a este repositorio, nombre `lowkey`, comando de compilación `npm run build`, comando de despliegue `npx wrangler deploy` (el valor por defecto) y variable `NODE_VERSION` = `22`.
 - **Revisar los precios a diario mientras sean manuales:** a las 48 h sin revisar pasan a "no verificados" y a los 7 días la API los oculta.
 - Pruebas de accesibilidad y recorrido E2E en móvil.
 - Correo de contacto y canal para reportar precios vencidos.
