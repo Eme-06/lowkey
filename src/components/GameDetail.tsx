@@ -4,10 +4,9 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { EVIDENCE_LABEL, RATES_AS_OF, STORES } from '@/content/catalog';
-import { GAMES } from '@/content/games';
 import { checkedLabel, expiryLabel, formatDay } from '@/lib/dates';
 import { gamesForMode } from '@/lib/filters';
-import { GPU_LABEL, GPU_RANK, availableOffers, bestOffer, formatGb, isStoreVisible, offerDiff, outboundRel, outboundUrl } from '@/lib/games';
+import { GPU_LABEL, GPU_RANK, availableOffers, bestOffer, formatGb, isOfferStale, isStoreVisible, offerDiff, outboundRel, outboundUrl } from '@/lib/games';
 import { formatUsd } from '@/lib/money';
 import type { Game, GpuLevel, Offer, SpanishSupport } from '@/lib/types';
 import { Badge, ExpiryRow, GameCard, artStyle } from './GameCard';
@@ -84,7 +83,8 @@ function PriceComparison({ game }: { game: Game }) {
         </button>
       </div>
       <p className="cmp-intro">
-        Precio de la tienda de EE. UU. en dólares, verificado a mano ({checkedLabel(best.checkedAt, now)}).
+        Precio de la tienda de EE. UU. en dólares, revisado {checkedLabel(best.checkedAt, now)}.
+        {isOfferStale(best, now) ? ' Hace más de 48 horas que no se verifica: confirma el precio en la tienda antes de comprar.' : ''}
         {rate ? ` En ${country.name} se muestra el equivalente aproximado (≈) con la tasa del ${ratesDay}.` : ''}
       </p>
       <div className="cmp">
@@ -171,7 +171,7 @@ function PriceComparison({ game }: { game: Game }) {
 /** Requisitos tal como los publica la tienda. */
 function Requirements({ game }: { game: Game }) {
   const { now } = useApp();
-  const best = bestOffer(game, now);
+  const best = availableOffers(game).length ? bestOffer(game, now) : null;
   const { min, rec } = game.requirements;
   const rows: Array<[string, string, string | undefined]> = [
     ['SO', min.os, rec?.os],
@@ -188,9 +188,9 @@ function Requirements({ game }: { game: Game }) {
         <span>
           Fuente:{' '}
           <a href={game.sourceUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'underline' }}>
-            ficha oficial en {STORES[best.store].name}
-          </a>{' '}
-          · revisado {checkedLabel(best.checkedAt, now)}
+            ficha oficial{best ? ` en ${STORES[best.store].name}` : ''}
+          </a>
+          {best ? ` · revisado ${checkedLabel(best.checkedAt, now)}` : ''}
         </span>
       </div>
       <div className="req">
@@ -306,7 +306,17 @@ function BuyBox({ game }: { game: Game }) {
             <div><span>Precio en la tienda</span><b>{formatUsd(best.priceCents!)}</b></div>
           )}
           <div><span>Vigencia</span><b>{expiryLabel(best.validUntil, now, { noDate: 'Sin fecha' })}</b></div>
-          <div><span>Revisado</span><b>{checkedLabel(best.checkedAt, now)}</b></div>
+          <div>
+            <span>Revisado</span>
+            <b>
+              {checkedLabel(best.checkedAt, now)}
+              {isOfferStale(best, now) && (
+                <span className="stale-flag" title="Hace más de 48 horas que no se verifica este precio">
+                  <Icon name="alert" size={12} /> No verificado
+                </span>
+              )}
+            </b>
+          </div>
         </div>
         <a className="btn btn-primary btn-block" href={outboundUrl(best)} target="_blank" rel={outboundRel(best)}>
           Ir a {store.name} (tienda oficial) <Icon name="out" size={16} />
@@ -375,10 +385,10 @@ function StickyBuy({ game }: { game: Game }) {
   );
 }
 
-export function GameDetail({ game }: { game: Game }) {
-  const { now } = useApp();
+function GameDetailLive({ game }: { game: Game }) {
+  const { now, games } = useApp();
   const deal = game.kind === 'deal';
-  const similar = gamesForMode(GAMES, 'pc', now)
+  const similar = gamesForMode(games, 'pc', now)
     .filter((x) => x.slug !== game.slug && (x.kind === 'deal') === deal)
     .sort((a, b) => Math.abs(a.ramGb - game.ramGb) - Math.abs(b.ramGb - game.ramGb))
     .slice(0, 3);
@@ -478,4 +488,58 @@ export function GameDetail({ game }: { game: Game }) {
       <StickyBuy game={game} />
     </main>
   );
+}
+
+/** Juego sin ninguna oferta vigente en la API: se explica en lugar de mostrar un precio que ya no vale. */
+function NoOffer({ game }: { game: Game }) {
+  return (
+    <main className="container">
+      <div className="crumbs">
+        <Link prefetch={false} href="/">
+          Inicio
+        </Link>
+        <span>/</span>
+        <Link prefetch={false} href="/ofertas/">
+          Ofertas
+        </Link>
+        <span>/</span>
+        <b>{game.title}</b>
+      </div>
+      <div className="detail-main" style={{ maxWidth: 820, paddingBottom: 40 }}>
+        <div className="d-head">
+          <h1>{game.title}</h1>
+        </div>
+        <div className="art hero-art" style={artStyle(game.art)}>
+          <GameImage game={game} eager />
+        </div>
+        <div className="note">
+          <Icon name="info" size={18} />
+          <span>
+            <b>Sin oferta vigente por ahora</b>
+            No tenemos un precio verificado y vigente de este juego: la oferta pudo terminar o llevar mucho tiempo sin revisarse. Puedes consultar la{' '}
+            <a href={game.sourceUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'underline' }}>
+              ficha oficial
+            </a>{' '}
+            o ver <Link prefetch={false} href="/ofertas/" style={{ color: 'var(--accent)', textDecoration: 'underline' }}>las ofertas vigentes</Link>.
+          </span>
+        </div>
+        <section>
+          <h2 className="h3-title">Qué es</h2>
+          <p className="prose">{game.blurb}</p>
+        </section>
+        <Requirements game={game} />
+      </div>
+    </main>
+  );
+}
+
+/**
+ * Ficha de un juego. Arranca con la copia estática; cuando la API responde, usa las ofertas en vivo.
+ * Si la API responde y este juego ya no tiene ninguna oferta, muestra el aviso en vez de un precio viejo.
+ */
+export function GameDetail({ game }: { game: Game }) {
+  const { getGame, liveStatus } = useApp();
+  const current = getGame(game.slug);
+  if (liveStatus === 'live' && !current) return <NoOffer game={game} />;
+  return <GameDetailLive game={current ?? game} />;
 }

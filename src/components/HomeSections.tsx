@@ -5,13 +5,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { TIERS } from '@/content/catalog';
-import { GAMES } from '@/content/games';
-import { DATA_AS_OF, daysLeft, formatDay } from '@/lib/dates';
+import { daysLeft } from '@/lib/dates';
 import { gamesForMode, tierGames } from '@/lib/filters';
 import { GPU_RANK, bestOffer } from '@/lib/games';
 import type { Game, GameKind } from '@/lib/types';
 import { CarouselSection, SeeAllCard } from './Carousel';
 import { GameCard } from './GameCard';
+import { FreshnessNote } from './FreshnessNote';
 import { Icon } from './Icon';
 import { useApp } from './Providers';
 
@@ -21,7 +21,7 @@ const DEFAULT_CAP_USD = 10;
 /** Portada: eslogan, buscador por RAM, niveles de PC y carruseles de gratis, ofertas que terminan pronto y ofertas baratas. */
 export function HomeSections() {
   const router = useRouter();
-  const { money, now } = useApp();
+  const { money, now, games } = useApp();
   const fmt = (usd: number) => {
     const m = money(usd * 100);
     return `${m.approx ? '≈' : ''}${m.text}`;
@@ -34,9 +34,9 @@ export function HomeSections() {
   const [ramText, setRamText] = useState('');
 
   const passes = (g: Game) => (ram == null || g.ramGb <= ram) && (!noGpu || GPU_RANK[g.gpu] <= GPU_RANK.integrada);
-  const freeAll = gamesForMode(GAMES, 'free', now);
-  const dealsAll = gamesForMode(GAMES, 'deals', now);
-  const pcAll = gamesForMode(GAMES, 'pc', now);
+  const freeAll = gamesForMode(games, 'free', now);
+  const dealsAll = gamesForMode(games, 'deals', now);
+  const pcAll = gamesForMode(games, 'pc', now);
 
   const freeKinds = Array.from(new Set(freeAll.map((g) => g.kind)));
   const free = freeAll.filter((g) => (tab === 'all' || g.kind === tab) && passes(g)).sort((a, b) => a.ramGb - b.ramGb);
@@ -65,7 +65,7 @@ export function HomeSections() {
     <>
       <section className="hero-lite" id="buscar">
         <div className="container">
-          <span className="eyebrow">Precios verificados a mano el {formatDay(DATA_AS_OF)}</span>
+          <FreshnessNote />
           <h1>
             Grandes juegos, <em>pequeños presupuestos</em>
           </h1>

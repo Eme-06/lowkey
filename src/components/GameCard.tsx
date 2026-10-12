@@ -5,7 +5,7 @@ import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { EVIDENCE_LABEL, STORES } from '@/content/catalog';
 import { checkedLabel, expiryLabel, expiryTone } from '@/lib/dates';
-import { GPU_LABEL, bestOffer, formatGb } from '@/lib/games';
+import { GPU_LABEL, bestOffer, formatGb, isOfferStale } from '@/lib/games';
 import { formatUsd } from '@/lib/money';
 import type { Game } from '@/lib/types';
 import { GameImage } from './GameImage';
@@ -105,6 +105,11 @@ export function GameCard({ game }: { game: Game }) {
         </Link>
         <p className="fine">
           Revisado {checkedLabel(best.checkedAt, now)} · {EVIDENCE_LABEL[game.evidence]}
+          {isOfferStale(best, now) && (
+            <span className="stale-flag" title="Hace más de 48 horas que no se verifica este precio">
+              <Icon name="alert" size={12} /> No verificado recientemente
+            </span>
+          )}
         </p>
       </div>
     </article>

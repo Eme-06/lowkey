@@ -68,6 +68,8 @@ export interface Offer {
   url: string;
   /** Enlace de afiliado, solo cuando la red lo haya aprobado. Si existe, es el que se abre y se marca como patrocinado. */
   affiliateUrl?: string;
+  /** Solo en ofertas leídas de la API: true si pasó su plazo de verificación ("no verificada"). */
+  stale?: boolean;
 }
 
 /** Requisitos de sistema tal como los publica la tienda (Windows). */
@@ -148,6 +150,7 @@ export interface Guide {
 
 export interface Banner {
   slug: string;
+  /** Etiqueta sin cifras: el descuento se añade en la web desde la oferta real, para que nunca quede desfasado. */
   tag: string;
   line: string;
 }

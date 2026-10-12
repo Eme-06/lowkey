@@ -3,9 +3,14 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { COUNTRIES, DEFAULT_COUNTRY } from '@/content/catalog';
+import { GAMES } from '@/content/games';
 import { DATA_AS_OF } from '@/lib/dates';
-import type { Country, Regional } from '@/lib/types';
+import { fetchLiveOffers, mergeLiveOffers, type LiveOffers, type LiveStatus } from '@/lib/live-offers';
+import type { Country, Game, Regional } from '@/lib/types';
 import { formatMoney, type Money } from '@/lib/money';
+
+/** Cada cuánto se vuelven a pedir las ofertas mientras la página sigue abierta. */
+const LIVE_REFRESH_MS = 10 * 60_000;
 
 type Theme = 'dark' | 'light';
 
@@ -23,6 +28,16 @@ interface AppState {
    * verificación (para que coincida con el HTML estático); ya montado, usa el reloj real.
    */
   now: Date;
+  /**
+   * Catálogo con las ofertas vigentes. Arranca con la copia estática y, cuando la API responde, pasa a usar las ofertas
+   * en vivo (un juego sin oferta en vivo desaparece de la lista).
+   */
+  games: Game[];
+  getGame: (slug: string) => Game | undefined;
+  /** 'loading' = aún no responde la API; 'live' = ofertas en vivo; 'snapshot' = la API falló y se usa la copia guardada. */
+  liveStatus: LiveStatus;
+  /** Momento en que la API generó las ofertas que se están mostrando (solo con liveStatus 'live'). */
+  liveGeneratedAt: string | null;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -50,6 +65,31 @@ export function Providers({ children }: { children: ReactNode }) {
   const [country, setCountryState] = useState<Country>(DEFAULT_COUNTRY);
   const [countryOpen, setCountryOpen] = useState(false);
   const [now, setNow] = useState<Date>(() => new Date(DATA_AS_OF));
+  const [live, setLive] = useState<LiveOffers | null>(null);
+  const [liveStatus, setLiveStatus] = useState<LiveStatus>('loading');
+
+  // Ofertas en vivo: se piden al montar y cada 10 min. Si fallan, se conserva lo último bueno o la copia estática.
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      const result = await fetchLiveOffers();
+      if (cancelled) return;
+      if (result && result.offers.length) {
+        setLive(result);
+        setLiveStatus('live');
+      } else {
+        setLiveStatus((s) => (s === 'live' ? s : 'snapshot'));
+      }
+    };
+    load();
+    const t = setInterval(load, LIVE_REFRESH_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+    };
+  }, []);
+
+  const games = useMemo(() => (live ? mergeLiveOffers(GAMES, live.offers) : GAMES), [live]);
 
   useEffect(() => {
     if (read(THEME_KEY) === 'light') setThemeState('light');
@@ -92,8 +132,12 @@ export function Providers({ children }: { children: ReactNode }) {
       setCountryOpen,
       money: (cents, regional) => formatMoney(cents, country, regional),
       now,
+      games,
+      getGame: (slug) => games.find((g) => g.slug === slug),
+      liveStatus,
+      liveGeneratedAt: live?.generatedAt ?? null,
     }),
-    [theme, setTheme, country, setCountry, countryOpen, now],
+    [theme, setTheme, country, setCountry, countryOpen, now, games, liveStatus, live],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -4,7 +4,6 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BANNERS, STORES } from '@/content/catalog';
-import { getGame } from '@/content/games';
 import { expiryLabel } from '@/lib/dates';
 import { GPU_LABEL, bestOffer, formatGb, hasActiveOffer } from '@/lib/games';
 import type { Banner, Game } from '@/lib/types';
@@ -17,7 +16,7 @@ type Slide = { banner: Banner; game: Game };
 
 /** Banner superior con las ofertas más destacadas. Se mueve solo, se pausa con el mouse o el teclado. */
 export function HeroBanner() {
-  const { money, now } = useApp();
+  const { money, now, getGame } = useApp();
   const slides: Slide[] = BANNERS.map((b) => ({ banner: b, game: getGame(b.slug) }))
     .filter((s): s is Slide => !!s.game && hasActiveOffer(s.game, now));
   const [idx, setIdx] = useState(0);
@@ -79,7 +78,10 @@ export function HeroBanner() {
               >
                 <GameImage game={game} decorative eager />
                 <div className="slide-body">
-                  <span className="slide-tag">{banner.tag}</span>
+                  <span className="slide-tag">
+                    {banner.tag}
+                    {game.kind === 'deal' && best.discount ? ` · -${best.discount}%` : ''}
+                  </span>
                   <h2>{game.title}</h2>
                   <p>{banner.line}</p>
                   <div className="facts">

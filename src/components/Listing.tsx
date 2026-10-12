@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { STORES, TIERS } from '@/content/catalog';
-import { GAMES } from '@/content/games';
 import {
   SORTS,
   defaultFilters,
@@ -77,7 +76,7 @@ function toggle<T>(list: T[], v: T): T[] {
 
 export function Listing({ mode }: { mode: ListMode }) {
   const params = useSearchParams();
-  const { money, now } = useApp();
+  const { money, now, games } = useApp();
   const fmt = (usd: number) => {
     const m = money(usd * 100);
     return `${m.approx ? '≈' : ''}${m.text}`;
@@ -88,9 +87,9 @@ export function Listing({ mode }: { mode: ListMode }) {
 
   const tier = TIERS.find((t) => t.id === f.tier)!;
   const copy = COPY[mode];
-  const active = useMemo(() => gamesForMode(GAMES, mode, now), [mode, now]);
+  const active = useMemo(() => gamesForMode(games, mode, now), [games, mode, now]);
   const base = useMemo(() => (mode === 'pc' ? tierGames(active, tier) : active), [mode, active, tier]);
-  const list = useMemo(() => filterAndSort(GAMES, f, mode, tier, now), [f, mode, tier, now]);
+  const list = useMemo(() => filterAndSort(games, f, mode, tier, now), [games, f, mode, tier, now]);
 
   const stores = useMemo(() => uniq(active.flatMap((g) => g.offers.filter((o) => o.available).map((o) => o.store))).sort(), [active]);
   const genres = useMemo(() => uniq(active.map((g) => g.genre)).sort((a, b) => a.localeCompare(b, 'es')), [active]);
@@ -165,7 +164,7 @@ export function Listing({ mode }: { mode: ListMode }) {
                 </span>
                 <h3>{t.name}</h3>
                 <p>{t.description}</p>
-                <span className="count">{tierGames(gamesForMode(GAMES, 'pc', now), t).length} juegos</span>
+                <span className="count">{tierGames(gamesForMode(games, 'pc', now), t).length} juegos</span>
               </button>
             ))}
           </div>

@@ -13,6 +13,14 @@ export const GPU_LABEL: Record<GpuLevel, string> = {
 
 export const isDeal = (g: Game) => g.kind === 'deal';
 
+/** A las 48 h sin revisar, una oferta se muestra como "no verificada" (igual que en el servidor). */
+export const STALE_AFTER_MS = 48 * 60 * 60 * 1000;
+
+/** ¿La oferta está sin verificar? Manda la marca de la API; en la copia estática se calcula por antigüedad. */
+export function isOfferStale(o: Offer, now: Date): boolean {
+  return o.stale ?? now.getTime() - Date.parse(o.checkedAt) > STALE_AFTER_MS;
+}
+
 /** Una tienda se muestra si es oficial, o si es keyshop y los keyshops están activados (apagados por defecto). */
 export function isStoreVisible(o: Offer): boolean {
   return STORES[o.store].category === 'oficial' || SHOW_KEYSHOPS;

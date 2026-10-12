@@ -53,8 +53,8 @@ export const EVIDENCE_LABEL: Record<EvidenceLevel, string> = {
 };
 
 export const BANNERS: Banner[] = [
-  { slug: 'lost-in-play', tag: 'Mayor descuento ahora · -80%', line: 'Aventura de puzles dibujada a mano, con español disponible. Consulta cuándo termina la oferta.' },
-  { slug: 'celeste', tag: 'Superoferta · -75%', line: 'Plataformas de precisión que pide solo una gráfica integrada (Intel HD 4000), según la tienda.' },
-  { slug: 'terraria', tag: 'Oferta · -50%', line: 'Exploración y construcción en 2D. Pide solo 2,5 GB de RAM, según la tienda.' },
+  { slug: 'lost-in-play', tag: 'Oferta destacada', line: 'Aventura de puzles dibujada a mano, con español disponible. Consulta cuándo termina la oferta.' },
+  { slug: 'celeste', tag: 'Oferta destacada', line: 'Plataformas de precisión que pide solo una gráfica integrada (Intel HD 4000), según la tienda.' },
+  { slug: 'terraria', tag: 'Oferta destacada', line: 'Exploración y construcción en 2D. Pide solo 2,5 GB de RAM, según la tienda.' },
   { slug: 'brawlhalla', tag: 'Gratis para jugar', line: 'Peleas multijugador gratuitas que piden 2 GB de RAM. Tiene compras opcionales dentro del juego.' },
 ];
