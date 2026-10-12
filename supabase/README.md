@@ -1,0 +1,53 @@
+# Base de datos de LowKey (Supabase)
+
+Esquema de Postgres para el backend. **Todavía no hay ningún proyecto de Supabase conectado:** estos archivos están listos y probados, pero nadie los ha aplicado en la nube.
+
+## Qué hay aquí
+
+```
+migrations/   SQL en orden: 1) tablas y restricciones, 2) seguridad (RLS y permisos)
+seed.sql      datos iniciales GENERADOS desde src/content (18 juegos y sus ofertas). No se edita a mano
+tests/        pruebas con un Postgres real en memoria (PGlite): npm test
+```
+
+| Tabla / vista | Para qué sirve | ¿Quién la lee? |
+|---|---|---|
+| `games` | ficha editorial: requisitos, descripción, portada (ruta + permiso) | público |
+| `stores` | tiendas y su categoría (`oficial` / `keyshop`); `enabled` es el interruptor | público (solo activas) |
+| `offers_current` | un precio por juego + tienda + país + moneda, en centavos | solo `service_role` (el público usa la vista) |
+| `offers_public` | vista de ofertas vigentes con `is_stale` | público |
+| `source_configs` | cada fuente de datos: apagada por defecto, frecuencia, cuándo se considera vieja | solo `service_role` |
+| `sync_runs` | registro de cada sincronización | solo `service_role` |
+| `price_history` | cambios de precio (solo cuando cambian, para cuidar los 500 MB) | solo `service_role` |
+
+## Reglas de seguridad (probadas)
+
+- Todas las tablas tienen RLS activada. **No existe ninguna política de insert, update ni delete**: con la clave pública nadie puede escribir.
+- `anon` y `authenticated` solo leen. No ven `source_id`, `sync_runs`, `source_configs` ni `price_history`.
+- La API pública solo devuelve ofertas con precio, no vencidas, de tiendas activas y revisadas en los últimos 7 días. Pasada la hora `stale_after` se marcan `is_stale = true` ("no verificada").
+- Escribir solo puede `service_role`. **Esa clave es secreta**: va únicamente en variables de entorno del servidor (la Edge Function), nunca en el frontend ni en el repositorio.
+- Una oferta no puede guardarse con descuento sin precio anterior válido, con precio con decimales, con enlace que no sea HTTPS o con vigencia anterior a la revisión. Un juego no puede tener imagen sin permiso confirmado.
+
+## Cómo aplicarlo (lo haces tú)
+
+1. En [supabase.com](https://supabase.com) crea un proyecto (plan Free). Anota la región y guarda la contraseña de la base de datos.
+2. En el proyecto abre **SQL Editor** y ejecuta, en este orden, el contenido de:
+   1. `migrations/20261012000001_core_schema.sql`
+   2. `migrations/20261012000002_rls_and_grants.sql`
+   3. `seed.sql`
+3. En **Table Editor** comprueba: 18 juegos y 18 ofertas. En **Authentication → Policies** debe verse RLS activada en las seis tablas.
+4. Cuando tengamos la API (Fase 4) te diré qué claves copiar: la *publishable/anon* y la *service_role*.
+
+Si prefieres la línea de comandos: instala la [CLI de Supabase](https://supabase.com/docs/guides/cli), ejecuta `supabase init`, `supabase link --project-ref <ref>` y `supabase db push`.
+
+## Cómo cambiar el catálogo
+
+1. Edita `src/content/games.ts`.
+2. `npm run db:seed` regenera `supabase/seed.sql`.
+3. `npm test` falla si `seed.sql` quedó desfasado del catálogo.
+4. Ejecuta `seed.sql` otra vez en Supabase (es idempotente: actualiza lo que existe y no duplica).
+
+## Límites del plan Free que conviene recordar
+
+- 500 MB de base de datos, 5 GB de transferencia al mes, 500 000 invocaciones de funciones.
+- El proyecto se **pausa tras 1 semana sin actividad** y **no incluye copias de seguridad**. La Fase 8 añade una rutina de respaldo y un aviso.
