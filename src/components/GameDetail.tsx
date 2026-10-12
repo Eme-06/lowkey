@@ -7,9 +7,11 @@ import { EVIDENCE_LABEL, RATES_AS_OF, STORES } from '@/content/catalog';
 import { GAMES } from '@/content/games';
 import { checkedLabel, expiryLabel, formatDay } from '@/lib/dates';
 import { gamesForMode } from '@/lib/filters';
-import { GPU_LABEL, GPU_RANK, availableOffers, bestOffer, formatGb, offerDiff } from '@/lib/games';
+import { GPU_LABEL, GPU_RANK, availableOffers, bestOffer, formatGb, isStoreVisible, offerDiff, outboundRel, outboundUrl } from '@/lib/games';
+import { formatUsd } from '@/lib/money';
 import type { Game, GpuLevel, Offer, SpanishSupport } from '@/lib/types';
 import { Badge, ExpiryRow, GameCard, artStyle } from './GameCard';
+import { GameImage } from './GameImage';
 import { Icon } from './Icon';
 import { useApp } from './Providers';
 
@@ -24,13 +26,13 @@ function StoreLogo({ offer, small }: { offer: Offer; small?: boolean }) {
   );
 }
 
-function PriceText({ usd, regional }: { usd: number; regional?: Offer['regional'] }) {
+function PriceText({ cents, regional }: { cents: number; regional?: Offer['regional'] }) {
   const { money } = useApp();
-  const m = money(usd, regional);
+  const m = money(cents, regional);
   return (
     <span style={{ whiteSpace: 'nowrap' }}>
       {m.approx && (
-        <span className="approx" title="Conversión aproximada con la tasa del día de la verificación">
+        <span className="approx" title={`Precio estimado: conversión con la tasa del ${formatDay(`${RATES_AS_OF}T12:00:00-04:00`)}. No es el precio de la tienda.`}>
           ≈
         </span>
       )}
@@ -43,7 +45,7 @@ function PriceText({ usd, regional }: { usd: number; regional?: Offer['regional'
 function PriceComparison({ game }: { game: Game }) {
   const { country, money, setCountryOpen, now } = useApp();
   const best = bestOffer(game, now);
-  const offers = game.offers;
+  const offers = game.offers.filter(isStoreVisible);
   const count = availableOffers(game, now).length;
   const store = STORES[best.store];
 
@@ -127,9 +129,9 @@ function PriceComparison({ game }: { game: Game }) {
               </div>
               <div className="pr">
                 <strong>
-                  <PriceText usd={o.priceUsd!} regional={o.regional} />
+                  <PriceText cents={o.priceCents!} regional={o.regional} />
                 </strong>
-                {o.oldPriceUsd ? <span className="old">{money(o.oldPriceUsd).text}</span> : null}
+                {o.oldPriceCents ? <span className="old">{money(o.oldPriceCents).text}</span> : null}
               </div>
               <div>{o.discount ? <span className="disc">-{o.discount}%</span> : null}</div>
               <span className={`diff${isBest ? ' best' : ''}`}>
@@ -142,7 +144,7 @@ function PriceComparison({ game }: { game: Game }) {
                   `+${diff.money.text} (+${diff.pct}%)`
                 )}
               </span>
-              <a className={`btn ${isBest ? 'btn-primary' : 'btn-outline'} btn-sm`} href={o.url} target="_blank" rel="noopener noreferrer">
+              <a className={`btn ${isBest ? 'btn-primary' : 'btn-outline'} btn-sm`} href={outboundUrl(o)} target="_blank" rel={outboundRel(o)}>
                 {isBest ? `Ir a ${s.name}` : 'Ver oferta'} <Icon name="out" size={14} />
               </a>
             </div>
@@ -155,7 +157,11 @@ function PriceComparison({ game }: { game: Game }) {
           <b>{count > 1 ? '¿Otra moneda? Cambia el país arriba.' : 'Por ahora solo hay precios verificados de Steam.'}</b>
           {count > 1 ? '' : 'Iremos sumando otras tiendas oficiales para que puedas comparar. '}
           Los precios y las ofertas cambian por país y por hora; el precio final lo confirma siempre la tienda oficial.
-          {rate ? ` Tasa de referencia: ${rate} (${ratesDay}).` : ''}
+          {rate ? ` Tasa de referencia: ${rate} (${ratesDay}).` : ''}{' '}
+          <Link prefetch={false} href="/metodologia/" style={{ color: 'var(--accent)', textDecoration: 'underline' }}>
+            Cómo verificamos los precios
+          </Link>
+          .
         </span>
       </div>
     </section>
@@ -272,7 +278,7 @@ function BuyBox({ game }: { game: Game }) {
   const { money, country, now } = useApp();
   const best = bestOffer(game, now);
   const deal = game.kind === 'deal';
-  const free = best.priceUsd === 0;
+  const free = best.priceCents === 0;
   const avail = availableOffers(game, now);
   const others = avail.filter((o) => o !== best);
   const store = STORES[best.store];
@@ -282,8 +288,8 @@ function BuyBox({ game }: { game: Game }) {
       <div className="buybox">
         <Badge game={game} />
         <div className={`big-price${free ? ' free' : ''}`}>
-          <PriceText usd={best.priceUsd!} regional={best.regional} />
-          {best.oldPriceUsd ? <span className="old">{money(best.oldPriceUsd).text}</span> : null}
+          <PriceText cents={best.priceCents!} regional={best.regional} />
+          {best.oldPriceCents ? <span className="old">{money(best.oldPriceCents).text}</span> : null}
           {deal && best.discount ? <span className="disc">-{best.discount}%</span> : null}
         </div>
         {line && (
@@ -297,14 +303,22 @@ function BuyBox({ game }: { game: Game }) {
           <div><span>Región</span><b>{country.name}</b></div>
           <div><span>Moneda</span><b>{country.symbol} ({country.currency})</b></div>
           {!free && country.currency !== 'USD' && (
-            <div><span>Precio en la tienda</span><b>US$ {best.priceUsd!.toFixed(2)}</b></div>
+            <div><span>Precio en la tienda</span><b>{formatUsd(best.priceCents!)}</b></div>
           )}
           <div><span>Vigencia</span><b>{expiryLabel(best.validUntil, now, { noDate: 'Sin fecha' })}</b></div>
           <div><span>Revisado</span><b>{checkedLabel(best.checkedAt, now)}</b></div>
         </div>
-        <a className="btn btn-primary btn-block" href={best.url} target="_blank" rel="noopener noreferrer">
+        <a className="btn btn-primary btn-block" href={outboundUrl(best)} target="_blank" rel={outboundRel(best)}>
           Ir a {store.name} (tienda oficial) <Icon name="out" size={16} />
         </a>
+        {best.affiliateUrl && (
+          <p className="fine">
+            Enlace de afiliado: si compras, LowKey puede recibir una comisión sin costo extra para ti.{' '}
+            <Link prefetch={false} href="/afiliados/" style={{ color: 'var(--accent)', textDecoration: 'underline' }}>
+              Más información
+            </Link>
+          </p>
+        )}
         <Link prefetch={false} className="btn btn-outline btn-sm btn-block" href="/contacto/">
           <Icon name="alert" size={16} /> Reportar precio o enlace vencido
         </Link>
@@ -327,7 +341,7 @@ function BuyBox({ game }: { game: Game }) {
                   </small>
                 </div>
                 <strong>
-                  <PriceText usd={o.priceUsd!} regional={o.regional} />
+                  <PriceText cents={o.priceCents!} regional={o.regional} />
                 </strong>
               </div>
             );
@@ -350,11 +364,11 @@ function StickyBuy({ game }: { game: Game }) {
     <div className="sticky-buy">
       <div className="p">
         <strong>
-          <PriceText usd={best.priceUsd!} regional={best.regional} />
+          <PriceText cents={best.priceCents!} regional={best.regional} />
         </strong>
         <small>{game.kind === 'deal' ? `${store.name} · ${expiryLabel(best.validUntil, now, { noDate: 'Sin fecha' })}` : 'Gratis para jugar'}</small>
       </div>
-      <a className="btn btn-primary" href={best.url} target="_blank" rel="noopener noreferrer">
+      <a className="btn btn-primary" href={outboundUrl(best)} target="_blank" rel={outboundRel(best)}>
         Ir a {store.name} <Icon name="out" size={16} />
       </a>
     </div>
@@ -405,6 +419,7 @@ export function GameDetail({ game }: { game: Game }) {
             </div>
           </div>
           <div className="art hero-art" style={artStyle(game.art)}>
+            <GameImage game={game} eager />
             <Badge game={game} />
           </div>
           <PriceComparison game={game} />

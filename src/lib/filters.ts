@@ -66,10 +66,10 @@ export function matchGame(g: Game, f: Filters, mode: ListMode, tier: Tier, now: 
     if (!runsOnTier(g, tier)) return false;
     if (f.kind2 === 'free' && g.kind === 'deal') return false;
     if (f.kind2 === 'deal' && g.kind !== 'deal') return false;
-    if (f.maxUsd != null && best.priceUsd! > f.maxUsd) return false;
+    if (f.maxUsd != null && best.priceCents! > f.maxUsd * 100) return false;
   } else if (mode === 'deals') {
     if (f.disc && (best.discount ?? 0) < f.disc) return false;
-    if (f.maxUsd != null && best.priceUsd! > f.maxUsd) return false;
+    if (f.maxUsd != null && best.priceCents! > f.maxUsd * 100) return false;
   } else if (f.type !== 'all' && g.kind !== f.type) {
     return false;
   }
@@ -86,7 +86,7 @@ export function matchGame(g: Game, f: Filters, mode: ListMode, tier: Tier, now: 
 
 export function sortGames(list: Game[], sort: SortKey, now: Date): Game[] {
   const days = (g: Game) => daysLeft(bestOffer(g, now).validUntil, now) ?? Number.POSITIVE_INFINITY;
-  const price = (g: Game) => bestOffer(g, now).priceUsd!;
+  const price = (g: Game) => bestOffer(g, now).priceCents!;
   const disc = (g: Game) => bestOffer(g, now).discount ?? 0;
   const out = [...list];
   out.sort((a, b) => {

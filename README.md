@@ -1,6 +1,6 @@
 # LowKey
 
-_Grandes juegos, pequeños presupuestos._ Web en español para descubrir juegos legales gratis, promociones y ofertas que corren en PCs modestas. Empieza por República Dominicana.
+_Grandes juegos, pequeños presupuestos._ Web en español para descubrir juegos legales gratis, promociones y ofertas que corren en PCs modestas. Nace en República Dominicana y abre en Estados Unidos / USD.
 
 ## Cómo arrancarlo
 
@@ -24,6 +24,7 @@ src/
 ├─ components/     interfaz (cabecera, tarjetas, carruseles, listados con filtros, ficha de juego…)
 ├─ content/        catálogo editable: juegos, guías, tiendas, países, niveles de PC, banner
 └─ lib/            lógica pura y probada: tipos, validación (zod), filtros, dinero, fechas
+public/juegos/     portadas de los juegos (copia propia, <slug>.jpg)
 prototipo/         prototipo HTML original (referencia visual; ya no se usa)
 ```
 
@@ -32,14 +33,20 @@ prototipo/         prototipo HTML original (referencia visual; ya no se usa)
 1. Edita `src/content/games.ts`: copia una ficha existente y cambia sus datos.
 2. Cada precio lleva su tienda, `checkedAt` (cuándo lo revisaste), `validUntil` (cuándo vence, o `null`) y el enlace oficial (HTTPS).
 3. Ejecuta `npm test`: la validación avisa si falta algo (precio negativo, enlace sin HTTPS, vigencia anterior a la revisión, oferta sin descuento…).
-4. Las portadas son colores de ejemplo (`art`). No añadas imágenes sin derechos confirmados.
+4. Escribe los precios en dólares (`steam(appId, 4.99, …)`): el helper los guarda como **centavos enteros** (`priceCents`), con `currency: 'USD'` y `region: 'US'`.
+5. La portada se deriva sola: `steamAppId` sale de `sourceUrl` (`/app/<id>/`) y la imagen se espera en `public/juegos/<slug>.jpg`. Para descargarla: `https://cdn.akamai.steamstatic.com/steam/apps/<id>/header.jpg`. La prueba `portadas` falla si falta el archivo.
+6. `art` (dos colores) es el degradado de respaldo si la portada no carga.
 
 ## Decisiones
 
 - **Next.js + TypeScript con exportación estática.** Sin servidor ni base de datos: el catálogo vive en archivos versionados.
 - **Estilos en CSS propio** (`src/app/globals.css`) con variables para el tema claro/oscuro. El plan original mencionaba Tailwind; se migraría solo si hace falta.
 - **Tema oscuro por defecto**, con opción de claro. La elección se guarda en el navegador.
-- **Moneda base: dólares (USD).** Las tiendas verificadas cobran en USD. Los pesos dominicanos y otras monedas se muestran como equivalente aproximado (≈) con tasas reales del día de la verificación (`RATES_AS_OF` en `src/content/catalog.ts`). Si algún día se verifica un precio regional real, se guarda en `regional` y se muestra sin ≈.
+- **Moneda base: dólares (USD), importes en centavos enteros.** Las tiendas verificadas cobran en USD. El país por defecto es **Estados Unidos / USD** para todos los visitantes (no se detecta por IP; solo cambia con el selector). Los pesos dominicanos y otras monedas se muestran como **estimado** (≈) con tasas reales del día de la verificación (`RATES_AS_OF` en `src/content/catalog.ts`). Si algún día se verifica un precio regional real, se guarda en `regional` (en centavos) y se muestra sin ≈.
+- **Una oferta = juego + tienda + país + moneda** (`Offer` en `src/lib/types.ts`), con `source`, `checkedAt` y, cuando una red lo apruebe, `affiliateUrl` (se abre con `rel="sponsored"` y la leyenda "Enlace de afiliado").
+- **Tiendas oficiales vs. keyshops.** `Store.category` los separa; `SHOW_KEYSHOPS` (`catalog.ts`) está en `false` hasta tener 1 o 2 fuentes aprobadas.
+- **Portadas.** Cada juego guarda `image {src, remoteUrl, rights, attribution, checkedAt, alt}`. Se sirve la copia local (`public/juegos/`); si falla, la URL de la tienda; si falla, el degradado. `rights` = `owner-confirmed`: el responsable del sitio confirmó tener permiso. Guarda ese permiso por escrito. Los archivos viven en el sitio, **no** en la base de datos.
+- **Páginas de confianza.** `/metodologia/` (cómo se verifican los precios) y `/afiliados/` (aviso de afiliados), exigidas por las redes de afiliación.
 - **Sin APIs de terceros ni scraping.** Los precios se registran a mano con fuente y fecha, como pide el plan de negocio.
 - **Precarga de enlaces desactivada** (`prefetch={false}`): con esta versión de Next y la exportación estática generaba 404 de precarga.
 

@@ -9,6 +9,7 @@ import { expiryLabel } from '@/lib/dates';
 import { GPU_LABEL, bestOffer, formatGb, hasActiveOffer } from '@/lib/games';
 import type { Banner, Game } from '@/lib/types';
 import { artStyle } from './GameCard';
+import { GameImage } from './GameImage';
 import { Icon } from './Icon';
 import { useApp } from './Providers';
 
@@ -63,8 +64,8 @@ export function HeroBanner() {
         >
           {slides.map(({ banner, game }, i) => {
             const best = bestOffer(game, now);
-            const free = best.priceUsd === 0;
-            const price = money(best.priceUsd!, best.regional);
+            const free = best.priceCents === 0;
+            const price = money(best.priceCents!, best.regional);
             const active = i === current;
             return (
               <article
@@ -76,6 +77,7 @@ export function HeroBanner() {
                 aria-label={`${i + 1} de ${n}`}
                 aria-hidden={!active}
               >
+                <GameImage game={game} decorative eager />
                 <div className="slide-body">
                   <span className="slide-tag">{banner.tag}</span>
                   <h2>{game.title}</h2>
@@ -100,7 +102,7 @@ export function HeroBanner() {
                     <span className="big-price">
                       {price.approx && <span className="approx">≈</span>}
                       {price.text}
-                      {best.oldPriceUsd ? <span className="old">{money(best.oldPriceUsd).text}</span> : null}
+                      {best.oldPriceCents ? <span className="old">{money(best.oldPriceCents).text}</span> : null}
                     </span>
                     {game.kind === 'deal' && best.discount ? <span className="disc">-{best.discount}%</span> : null}
                   </div>

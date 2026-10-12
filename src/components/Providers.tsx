@@ -16,8 +16,8 @@ interface AppState {
   setCountry: (code: string) => void;
   countryOpen: boolean;
   setCountryOpen: (open: boolean) => void;
-  /** Formatea un importe base en USD para el país elegido. */
-  money: (usd: number, regional?: Regional) => Money;
+  /** Formatea un importe base en centavos de USD para el país elegido. */
+  money: (cents: number, regional?: Regional) => Money;
   /**
    * "Ahora" para etiquetas y para ocultar ofertas vencidas. El primer pintado usa el momento de la
    * verificación (para que coincida con el HTML estático); ya montado, usa el reloj real.
@@ -90,7 +90,7 @@ export function Providers({ children }: { children: ReactNode }) {
       setCountry,
       countryOpen,
       setCountryOpen,
-      money: (usd, regional) => formatMoney(usd, country, regional),
+      money: (cents, regional) => formatMoney(cents, country, regional),
       now,
     }),
     [theme, setTheme, country, setCountry, countryOpen, now],

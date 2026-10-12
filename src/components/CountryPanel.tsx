@@ -75,8 +75,8 @@ export function CountryPanel() {
         <div className="cp-note">
           <Icon name="info" size={16} />
           <span>
-            Mostramos el precio de tienda de ese país cuando existe. Si la tienda no tiene precio regional, verás una conversión
-            aproximada (≈) con una tasa de ejemplo. El precio final lo confirma la tienda oficial.
+            Empiezas en Estados Unidos (dólares), que es el precio real de la tienda. En otro país mostramos el precio de tienda de ese país cuando existe; si
+            no, un precio estimado (≈) con la tasa del día de la verificación. El precio final lo confirma la tienda oficial.
           </span>
         </div>
       </div>

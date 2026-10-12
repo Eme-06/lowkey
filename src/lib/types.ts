@@ -9,30 +9,65 @@ export type Regional = Partial<Record<CurrencyCode, number>>;
 /** Idioma español declarado por la tienda (no distingue interfaz, audio o subtítulos). */
 export type SpanishSupport = 'es' | 'latam' | 'both';
 
+/** `oficial` = tienda del editor o distribuidor; `keyshop` = reventa de claves (separada y apagada por defecto). */
+export type StoreCategory = 'oficial' | 'keyshop';
+/** De dónde viene el precio. Hoy solo la verificación editorial a mano. */
+export type OfferSource = 'manual-editorial' | 'feed' | 'api';
+/** Estado del permiso para usar la imagen. */
+export type ImageRights = 'owner-confirmed' | 'licensed' | 'pending';
+
 export interface Store {
   id: StoreId;
   name: string;
   letter: string;
   color: string;
   url: string;
+  category: StoreCategory;
 }
 
-/** Precio de un juego en una tienda oficial, en dólares (tienda de EE. UU.). */
+/** Portada de un juego. Nunca se guarda en la base de datos: solo su ruta, origen y permiso. */
+export interface GameImage {
+  /** Copia servida por el propio sitio (ruta pública, p. ej. /juegos/celeste.jpg). */
+  src: string;
+  /** URL de origen en la tienda (HTTPS). Sirve de respaldo y para añadir otras tiendas. */
+  remoteUrl: string;
+  /** Tienda u origen de la imagen. */
+  source: string;
+  rights: ImageRights;
+  /** Crédito que se guarda en el registro de derechos. */
+  attribution: string;
+  /** ISO 8601 de la última comprobación del archivo y su permiso. */
+  checkedAt: string;
+  /** Texto alternativo para accesibilidad. */
+  alt: string;
+}
+
+/**
+ * Precio de un juego en una tienda. Los importes son enteros en centavos (1/100 de la unidad) de `currency`.
+ * Una oferta se identifica por juego + tienda + país + moneda.
+ */
 export interface Offer {
   store: StoreId;
   available: boolean;
-  priceUsd?: number;
-  oldPriceUsd?: number;
+  /** Moneda ISO 4217 de los importes de esta oferta. */
+  currency: CurrencyCode;
+  /** País de la tienda donde se verificó el precio (ISO 3166-1 alfa-2). */
+  region: string;
+  priceCents?: number;
+  oldPriceCents?: number;
   /** Descuento en %, solo si hay precio anterior. */
   discount?: number;
-  /** Precio real de la tienda en otras monedas, cuando se ha verificado. Si falta, se muestra una conversión aproximada. */
+  /** Precio real de la tienda en otras monedas, en centavos, cuando se ha verificado. Si falta, se muestra una conversión aproximada. */
   regional?: Regional;
   /** ISO 8601, o null si no vence. */
   validUntil: string | null;
-  /** ISO 8601 de la última revisión manual. */
+  /** ISO 8601 de la última revisión. */
   checkedAt: string;
+  source: OfferSource;
   /** Enlace oficial (HTTPS). */
   url: string;
+  /** Enlace de afiliado, solo cuando la red lo haya aprobado. Si existe, es el que se abre y se marca como patrocinado. */
+  affiliateUrl?: string;
 }
 
 /** Requisitos de sistema tal como los publica la tienda (Windows). */
@@ -47,6 +82,9 @@ export interface Requirement {
 export interface Game {
   slug: string;
   title: string;
+  /** Identificador del juego en Steam. Las ofertas de otras tiendas se emparejan con este número. */
+  steamAppId: number;
+  image: GameImage;
   kind: GameKind;
   genre: string;
   /** RAM mínima publicada, en GB (puede ser menor que 1). */
@@ -58,7 +96,7 @@ export interface Game {
   /** Si se conserva al reclamarlo o comprarlo. */
   keep: boolean;
   evidence: EvidenceLevel;
-  /** Colores de la portada de ejemplo (sin imágenes con derechos). */
+  /** Colores del degradado que se ve si la portada no carga. */
   art: [string, string];
   blurb: string;
   limits: string[];

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { GameDetail } from '@/components/GameDetail';
 import { GAMES, getGame } from '@/content/games';
 import { bestOffer } from '@/lib/games';
+import { formatUsd } from '@/lib/money';
 
 export const dynamicParams = false;
 
@@ -17,7 +18,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const best = bestOffer(game);
   return {
     title: game.title,
-    description: `${game.title}: ${game.blurb} Requisitos mínimos: ${game.requirements.min.ram} de RAM. ${best.priceUsd === 0 ? 'Gratis para jugar.' : `Desde US$ ${best.priceUsd!.toFixed(2)} en la tienda oficial.`}`,
+    description: `${game.title}: ${game.blurb} Requisitos mínimos: ${game.requirements.min.ram} de RAM. ${best.priceCents === 0 ? 'Gratis para jugar.' : `Desde ${formatUsd(best.priceCents!)} en la tienda oficial.`}`,
+    openGraph: { images: [{ url: game.image.src, alt: game.image.alt }] },
   };
 }
 

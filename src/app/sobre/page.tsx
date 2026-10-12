@@ -19,7 +19,10 @@ export default function AboutPage() {
         <li>No copiamos descripciones largas ni usamos imágenes sin derechos.</li>
       </ul>
       <h2>Hecho en República Dominicana</h2>
-      <p>Empezamos por República Dominicana y vamos sumando países con precios regionales verificados a mano.</p>
+      <p>
+        LowKey nace en República Dominicana. Mostramos el precio de la tienda de EE. UU. en dólares y, si eliges otro país, un equivalente estimado (≈); iremos sumando
+        precios regionales verificados. Lee <a href="/metodologia/">cómo verificamos los precios</a> y el <a href="/afiliados/">aviso de afiliados</a>.
+      </p>
     </LegalPage>
   );
 }

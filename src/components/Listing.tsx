@@ -79,7 +79,7 @@ export function Listing({ mode }: { mode: ListMode }) {
   const params = useSearchParams();
   const { money, now } = useApp();
   const fmt = (usd: number) => {
-    const m = money(usd);
+    const m = money(usd * 100);
     return `${m.approx ? '≈' : ''}${m.text}`;
   };
   const [f, setF] = useState<Filters>(() => filtersFromParams(mode, new URLSearchParams(params.toString())));

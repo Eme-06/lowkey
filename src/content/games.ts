@@ -7,27 +7,57 @@
 // Criterio de `gpu` (editorial): 'ninguna' = la tienda no pide gráfica concreta o pide algo básico;
 // 'integrada' = pide el nivel de una Intel HD 4000-4600; 'entrada' = tarjeta dedicada de gama baja
 // (GTS 450, GTX 650 Ti); 'dedicada' = GTX 670 o superior.
-import type { Game, Offer, Requirement } from '@/lib/types';
+import type { Game, GameImage, Offer, Requirement } from '@/lib/types';
+
+/** Un juego tal como se escribe aquí: el identificador de Steam y la portada se derivan abajo. */
+type GameInput = Omit<Game, 'steamAppId' | 'image'>;
 
 const CHECKED = '2026-10-11T18:10:00-04:00';
 /** Steam solo muestra el día de fin ("Offer ends October 22"); se asume el cierre habitual de las 10:00 (hora del Pacífico). */
 const endsOct = (day: number) => `2026-10-${String(day).padStart(2, '0')}T10:00:00-07:00`;
 const appUrl = (appId: number) => `https://store.steampowered.com/app/${appId}/`;
 
+/** Los precios se escriben en dólares por legibilidad y se guardan como centavos enteros. */
+const cents = (usd: number) => Math.round(usd * 100);
+
 const steam = (appId: number, priceUsd: number, sale?: { old: number; disc: number; endDay: number }): Offer => ({
   store: 'steam',
   available: true,
-  priceUsd,
-  ...(sale ? { oldPriceUsd: sale.old, discount: sale.disc } : {}),
+  currency: 'USD',
+  region: 'US',
+  priceCents: cents(priceUsd),
+  ...(sale ? { oldPriceCents: cents(sale.old), discount: sale.disc } : {}),
   validUntil: sale ? endsOct(sale.endDay) : null,
   checkedAt: CHECKED,
+  source: 'manual-editorial',
   url: appUrl(appId),
 });
+
+/**
+ * Portada: copia propia en /juegos/<slug>.jpg (primera opción) y la URL de origen de Steam como respaldo.
+ * El permiso de uso lo confirma la persona responsable del sitio; queda registrado en `rights`.
+ */
+const steamImage = (slug: string, title: string, appId: number): GameImage => ({
+  src: `/juegos/${slug}.jpg`,
+  remoteUrl: `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/header.jpg`,
+  source: 'Steam',
+  rights: 'owner-confirmed',
+  attribution: `Imagen de ${title} © sus respectivos titulares, vía la ficha oficial de Steam.`,
+  checkedAt: CHECKED,
+  alt: `Portada de ${title}`,
+});
+
+/** El número de Steam está en la ficha oficial (/app/<id>/); de ahí sale `steamAppId`. */
+function withSteamData(g: GameInput): Game {
+  const appId = Number(/\/app\/(\d+)\//.exec(g.sourceUrl)?.[1]);
+  if (!Number.isInteger(appId)) throw new Error(`${g.slug}: sourceUrl sin número de Steam`);
+  return { ...g, steamAppId: appId, image: steamImage(g.slug, g.title, appId) };
+}
 
 const req = (os: string, cpu: string, ram: string, gpu: string, disk: string): Requirement => ({ os, cpu, ram, gpu, disk });
 const NA = 'No indica';
 
-export const GAMES: Game[] = [
+const CATALOG: GameInput[] = [
   /* ----- Gratis para jugar ----- */
   {
     slug: 'brawlhalla', title: 'Brawlhalla', kind: 'f2p', genre: 'Acción', ramGb: 2, gpu: 'ninguna', diskGb: 0.8, keep: true, evidence: 'publicados',
@@ -207,4 +237,6 @@ export const GAMES: Game[] = [
   },
 ];
 
-export const getGame = (slug: string): Game | undefined => GAMES.find((g) => g.slug === slug);
+export const GAMES: Game[] = CATALOG.map(withSteamData);
+
+export const getGame =(slug: string): Game | undefined => GAMES.find((g) => g.slug === slug);

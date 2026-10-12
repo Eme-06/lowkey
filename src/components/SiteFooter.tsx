@@ -8,6 +8,8 @@ const LINKS = [
   { href: '/pc-modesta/', label: 'PC modesta' },
   { href: '/guias/', label: 'Guías' },
   { href: '/sobre/', label: 'Sobre LowKey' },
+  { href: '/metodologia/', label: 'Cómo verificamos' },
+  { href: '/afiliados/', label: 'Afiliados' },
   { href: '/contacto/', label: 'Contacto' },
   { href: '/privacidad/', label: 'Privacidad' },
   { href: '/cookies/', label: 'Cookies' },

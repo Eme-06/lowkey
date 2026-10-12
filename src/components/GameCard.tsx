@@ -6,7 +6,9 @@ import type { CSSProperties } from 'react';
 import { EVIDENCE_LABEL, STORES } from '@/content/catalog';
 import { checkedLabel, expiryLabel, expiryTone } from '@/lib/dates';
 import { GPU_LABEL, bestOffer, formatGb } from '@/lib/games';
+import { formatUsd } from '@/lib/money';
 import type { Game } from '@/lib/types';
+import { GameImage } from './GameImage';
 import { Icon } from './Icon';
 import { useApp } from './Providers';
 
@@ -46,13 +48,14 @@ export function ExpiryRow({ game }: { game: Game }) {
 export function GameCard({ game }: { game: Game }) {
   const { money, country, now } = useApp();
   const best = bestOffer(game, now);
-  const price = money(best.priceUsd!, best.regional);
-  const free = best.priceUsd === 0;
+  const price = money(best.priceCents!, best.regional);
+  const free = best.priceCents === 0;
   const href = `/juego/${game.slug}/`;
 
   return (
     <article className="card">
       <Link prefetch={false} className="art" href={href} style={artStyle(game.art)} aria-label={`Ver ${game.title}`}>
+        <GameImage game={game} decorative />
         <Badge game={game} />
       </Link>
       <div className="card-body">
@@ -72,14 +75,14 @@ export function GameCard({ game }: { game: Game }) {
         </div>
         <ExpiryRow game={game} />
         <div className="price-row">
-          <span className={`price${free ? ' free' : ''}`} title={free ? undefined : `Precio en la tienda de EE. UU.: US$ ${best.priceUsd!.toFixed(2)}`}>
+          <span className={`price${free ? ' free' : ''}`} title={free ? undefined : `Precio en la tienda de EE. UU.: ${formatUsd(best.priceCents!)}`}>
             {price.approx && (
               <span className="approx" title="Conversión aproximada con la tasa del día de la verificación">
                 ≈
               </span>
             )}
             {price.text}
-            {best.oldPriceUsd ? <span className="old">{money(best.oldPriceUsd).text}</span> : null}
+            {best.oldPriceCents ? <span className="old">{money(best.oldPriceCents).text}</span> : null}
           </span>
           {game.kind === 'deal' ? (
             best.discount ? <span className="disc">-{best.discount}%</span> : null

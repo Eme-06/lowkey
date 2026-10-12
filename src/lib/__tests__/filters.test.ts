@@ -76,7 +76,7 @@ describe('orden', () => {
   });
 
   it('el mejor precio es el de la oferta vigente más barata', () => {
-    expect(bestOffer(GAMES.find((g) => g.slug === 'celeste')!, now).priceUsd).toBe(4.99);
+    expect(bestOffer(GAMES.find((g) => g.slug === 'celeste')!, now).priceCents).toBe(499);
   });
 });
 

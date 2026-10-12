@@ -23,7 +23,7 @@ export function HomeSections() {
   const router = useRouter();
   const { money, now } = useApp();
   const fmt = (usd: number) => {
-    const m = money(usd);
+    const m = money(usd * 100);
     return `${m.approx ? '≈' : ''}${m.text}`;
   };
 
@@ -44,7 +44,7 @@ export function HomeSections() {
   const ending = dealsAll.filter(passes).sort((a, b) => days(a) - days(b) || a.title.localeCompare(b.title, 'es')).slice(0, 8);
   const cap = maxUsd ?? DEFAULT_CAP_USD;
   const deals = dealsAll
-    .filter((g) => bestOffer(g, now).priceUsd! <= cap && passes(g))
+    .filter((g) => bestOffer(g, now).priceCents! <= cap * 100 && passes(g))
     .sort((a, b) => (bestOffer(b, now).discount ?? 0) - (bestOffer(a, now).discount ?? 0));
 
   const filterNote = [ram != null ? `hasta ${ram} GB de RAM` : '', noGpu ? 'sin GPU dedicada' : ''].filter(Boolean).join(' · ');

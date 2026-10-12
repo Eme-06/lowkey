@@ -1,4 +1,6 @@
 // Pruebas de validación del catálogo.
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { GAMES } from '@/content/games';
 import { getNow } from '@/lib/dates';
@@ -22,17 +24,75 @@ describe('catálogo real', () => {
   });
 });
 
+describe('modelo de ofertas', () => {
+  it('todas las ofertas son de EE. UU., en USD, con importes enteros en centavos', () => {
+    for (const g of GAMES) {
+      for (const o of g.offers) {
+        expect(o.region).toBe('US');
+        expect(o.currency).toBe('USD');
+        expect(Number.isInteger(o.priceCents)).toBe(true);
+        if (o.oldPriceCents !== undefined) expect(Number.isInteger(o.oldPriceCents)).toBe(true);
+      }
+    }
+  });
+
+  it('cada juego tiene su número de Steam y coincide con la ficha oficial', () => {
+    for (const g of GAMES) expect(g.sourceUrl).toContain(`/app/${g.steamAppId}/`);
+  });
+});
+
+describe('portadas', () => {
+  it('cada juego tiene su copia local, con permiso confirmado y origen HTTPS', () => {
+    for (const g of GAMES) {
+      expect(existsSync(join(process.cwd(), 'public', g.image.src)), `${g.slug}: falta ${g.image.src}`).toBe(true);
+      expect(g.image.rights).not.toBe('pending');
+      expect(g.image.remoteUrl.startsWith('https://')).toBe(true);
+      expect(g.image.alt.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('rechaza una imagen sin permiso confirmado', () => {
+    const g = deal();
+    g.image.rights = 'pending';
+    expect(validateGames([g], now).join(' ')).toContain('permiso');
+  });
+
+  it('rechaza una copia local fuera de /juegos/', () => {
+    const g = deal();
+    g.image.src = '/otra/ruta.jpg';
+    expect(validateGames([g], now).join(' ')).toContain('/juegos/');
+  });
+});
+
 describe('validación de fichas', () => {
   it('rechaza un precio negativo', () => {
     const g = deal();
-    g.offers[0].priceUsd = -5;
+    g.offers[0].priceCents = -500;
     expect(validateGames([g], now).length).toBeGreaterThan(0);
   });
 
-  it('rechaza precios con más de 2 decimales', () => {
+  it('rechaza importes con decimales (deben ser centavos enteros)', () => {
     const g = deal();
-    g.offers[0].priceUsd = 4.999;
-    expect(validateGames([g], now).join(' ')).toContain('2 decimales');
+    g.offers[0].priceCents = 499.9;
+    expect(validateGames([g], now).join(' ')).toContain('entero');
+  });
+
+  it('rechaza una oferta repetida para la misma tienda, país y moneda', () => {
+    const g = deal();
+    g.offers.push(structuredClone(g.offers[0]));
+    expect(validateGames([g], now).join(' ')).toContain('oferta repetida');
+  });
+
+  it('rechaza un sourceUrl que no corresponde al número de Steam', () => {
+    const g = deal();
+    g.steamAppId = 1;
+    expect(validateGames([g], now).join(' ')).toContain('steamAppId');
+  });
+
+  it('rechaza un enlace de afiliado que no es HTTPS', () => {
+    const g = deal();
+    g.offers[0].affiliateUrl = 'http://afiliado.example.com/';
+    expect(validateGames([g], now).join(' ')).toContain('HTTPS');
   });
 
   it('rechaza enlaces que no son HTTPS', () => {
@@ -61,13 +121,13 @@ describe('validación de fichas', () => {
 
   it('rechaza un precio anterior menor o igual al actual', () => {
     const g = deal();
-    g.offers[0].oldPriceUsd = g.offers[0].priceUsd;
+    g.offers[0].oldPriceCents = g.offers[0].priceCents;
     expect(validateGames([g], now).join(' ')).toContain('precio anterior');
   });
 
   it('rechaza un juego gratis con precio mayor que 0', () => {
     const g = free();
-    g.offers[0].priceUsd = 5;
+    g.offers[0].priceCents = 500;
     expect(validateGames([g], now).join(' ')).toContain('gratis debe costar 0');
   });
 

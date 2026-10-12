@@ -1,4 +1,5 @@
-// Formato de dinero: el precio base es USD; otras monedas se muestran como conversión aproximada.
+// Formato de dinero. Los importes son enteros en centavos y la moneda base de las ofertas es USD (tienda de EE. UU.).
+// Solo el dólar es un precio real; en otra moneda se muestra una conversión aproximada, salvo que haya precio regional verificado.
 import type { Country, CurrencyCode, Regional } from './types';
 
 const LOCALE: Record<CurrencyCode, string> = {
@@ -18,22 +19,27 @@ export interface Money {
   approx: boolean;
 }
 
+/** Centavos enteros → "US$ 4.99". Es el precio real de la tienda de EE. UU. */
+export function formatUsd(cents: number): string {
+  return `US$ ${(cents / 100).toFixed(2)}`;
+}
+
 /**
- * Formatea un importe base en USD para el país elegido.
+ * Formatea un importe base en centavos de USD para el país elegido.
  * - Dólares: el precio tal cual (es el precio de la tienda).
- * - Otra moneda con precio regional verificado: el precio real de esa tienda.
+ * - Otra moneda con precio regional verificado (en centavos): el precio real de esa tienda.
  * - Otra moneda sin precio regional: conversión aproximada con la tasa del día de la verificación.
  */
-export function formatMoney(amountUsd: number, country: Country, regional?: Regional): Money {
-  if (amountUsd === 0) return { text: `${country.symbol} 0`, approx: false };
-  let value = amountUsd;
+export function formatMoney(amountCents: number, country: Country, regional?: Regional): Money {
+  if (amountCents === 0) return { text: `${country.symbol} 0`, approx: false };
+  let value = amountCents / 100;
   let approx = false;
   if (country.currency !== 'USD') {
     const real = regional?.[country.currency];
     if (real != null) {
-      value = real;
+      value = real / 100;
     } else {
-      value = amountUsd * country.rate;
+      value = (amountCents / 100) * country.rate;
       approx = true;
     }
   }

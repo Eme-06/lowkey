@@ -5,7 +5,8 @@ import type { Game } from './types';
 const isoDate = z.string().refine((s) => !Number.isNaN(Date.parse(s)), 'fecha ISO inválida');
 const httpsUrl = z.url().refine((u) => u.startsWith('https://'), 'el enlace debe ser HTTPS');
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'color hexadecimal inválido');
-const cents = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
+/** Importe en centavos: siempre un entero, nunca decimales. */
+const centsInt = z.number().int('el importe debe ser un número entero de centavos');
 
 const requirementSchema = z.object({
   os: z.string().min(1),
@@ -19,23 +20,28 @@ export const offerSchema = z
   .object({
     store: z.enum(['steam', 'gog', 'epic', 'itch', 'studio']),
     available: z.boolean(),
-    priceUsd: z.number().min(0).refine(cents, 'el precio admite como máximo 2 decimales').optional(),
-    oldPriceUsd: z.number().positive().refine(cents, 'el precio anterior admite como máximo 2 decimales').optional(),
+    currency: z.enum(['DOP', 'USD', 'EUR', 'MXN', 'COP', 'ARS', 'CLP', 'PEN']),
+    region: z.string().regex(/^[A-Z]{2}$/, 'el país debe ser un código ISO de 2 letras'),
+    priceCents: centsInt.min(0).optional(),
+    oldPriceCents: centsInt.positive().optional(),
     discount: z.number().int().min(1).max(99).optional(),
-    regional: z.record(z.string(), z.number().positive()).optional(),
+    regional: z.record(z.string(), centsInt.positive()).optional(),
     validUntil: isoDate.nullable(),
     checkedAt: isoDate,
+    source: z.enum(['manual-editorial', 'feed', 'api']),
     url: httpsUrl,
+    affiliateUrl: httpsUrl.optional(),
   })
   .superRefine((o, ctx) => {
-    if (o.available && o.priceUsd === undefined) ctx.addIssue({ code: 'custom', message: 'una oferta disponible necesita precio', path: ['priceUsd'] });
-    if (!o.available && o.priceUsd !== undefined) ctx.addIssue({ code: 'custom', message: 'una oferta no disponible no lleva precio', path: ['priceUsd'] });
-    if (o.oldPriceUsd !== undefined && o.priceUsd !== undefined && o.oldPriceUsd <= o.priceUsd)
-      ctx.addIssue({ code: 'custom', message: 'el precio anterior debe ser mayor que el actual', path: ['oldPriceUsd'] });
-    if (o.discount !== undefined && o.oldPriceUsd === undefined)
+    if (o.available && o.priceCents === undefined) ctx.addIssue({ code: 'custom', message: 'una oferta disponible necesita precio', path: ['priceCents'] });
+    if (!o.available && o.priceCents !== undefined) ctx.addIssue({ code: 'custom', message: 'una oferta no disponible no lleva precio', path: ['priceCents'] });
+    if (o.oldPriceCents !== undefined && o.priceCents !== undefined && o.oldPriceCents <= o.priceCents)
+      ctx.addIssue({ code: 'custom', message: 'el precio anterior debe ser mayor que el actual', path: ['oldPriceCents'] });
+    // Un descuento solo se acepta si hay un precio anterior válido con el que compararlo.
+    if (o.discount !== undefined && o.oldPriceCents === undefined)
       ctx.addIssue({ code: 'custom', message: 'un descuento necesita precio anterior', path: ['discount'] });
-    if (o.discount !== undefined && o.oldPriceUsd !== undefined && o.priceUsd !== undefined) {
-      const real = Math.round((1 - o.priceUsd / o.oldPriceUsd) * 100);
+    if (o.discount !== undefined && o.oldPriceCents !== undefined && o.priceCents !== undefined) {
+      const real = Math.round((1 - o.priceCents / o.oldPriceCents) * 100);
       if (Math.abs(real - o.discount) > 1)
         ctx.addIssue({ code: 'custom', message: `el descuento (${o.discount} %) no coincide con los precios (${real} %)`, path: ['discount'] });
     }
@@ -43,10 +49,22 @@ export const offerSchema = z
       ctx.addIssue({ code: 'custom', message: 'la vigencia debe ser posterior a la revisión', path: ['validUntil'] });
   });
 
+export const imageSchema = z.object({
+  src: z.string().regex(/^\/juegos\/[a-z0-9-]+\.(jpg|png|webp)$/, 'la copia local debe estar en /juegos/'),
+  remoteUrl: httpsUrl,
+  source: z.string().min(1),
+  rights: z.enum(['owner-confirmed', 'licensed', 'pending']),
+  attribution: z.string().min(1),
+  checkedAt: isoDate,
+  alt: z.string().min(1),
+});
+
 export const gameSchema = z
   .object({
     slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'slug inválido'),
     title: z.string().min(1),
+    steamAppId: z.number().int().positive(),
+    image: imageSchema,
     kind: z.enum(['perm', 'temp', 'wk', 'f2p', 'deal']),
     genre: z.string().min(1),
     ramGb: z.number().positive(),
@@ -65,14 +83,25 @@ export const gameSchema = z
     offers: z.array(offerSchema).min(1),
   })
   .superRefine((g, ctx) => {
+    if (g.image.rights === 'pending')
+      ctx.addIssue({ code: 'custom', message: 'la imagen no tiene permiso de uso confirmado', path: ['image', 'rights'] });
+    if (!g.sourceUrl.includes(`/app/${g.steamAppId}/`))
+      ctx.addIssue({ code: 'custom', message: 'sourceUrl no corresponde al steamAppId', path: ['sourceUrl'] });
+    // Una oferta se identifica por tienda + país + moneda: no puede haber dos iguales.
+    const keys = new Set<string>();
+    g.offers.forEach((o, i) => {
+      const key = `${o.store}|${o.region}|${o.currency}`;
+      if (keys.has(key)) ctx.addIssue({ code: 'custom', message: `oferta repetida (${key})`, path: ['offers', i] });
+      keys.add(key);
+    });
     const avail = g.offers.filter((o) => o.available);
     if (!avail.length) ctx.addIssue({ code: 'custom', message: 'debe haber al menos una oferta disponible', path: ['offers'] });
     avail.forEach((o, i) => {
       if (g.kind === 'deal') {
-        if (!o.priceUsd || o.priceUsd <= 0) ctx.addIssue({ code: 'custom', message: 'una oferta debe tener precio mayor que 0', path: ['offers', i, 'priceUsd'] });
+        if (!o.priceCents || o.priceCents <= 0) ctx.addIssue({ code: 'custom', message: 'una oferta debe tener precio mayor que 0', path: ['offers', i, 'priceCents'] });
         if (!o.discount) ctx.addIssue({ code: 'custom', message: 'una oferta debe indicar su descuento', path: ['offers', i, 'discount'] });
-      } else if (o.priceUsd !== 0) {
-        ctx.addIssue({ code: 'custom', message: 'un juego gratis debe costar 0', path: ['offers', i, 'priceUsd'] });
+      } else if (o.priceCents !== 0) {
+        ctx.addIssue({ code: 'custom', message: 'un juego gratis debe costar 0', path: ['offers', i, 'priceCents'] });
       }
       if ((g.kind === 'temp' || g.kind === 'wk') && !o.validUntil)
         ctx.addIssue({ code: 'custom', message: 'una promoción temporal necesita fecha de vencimiento', path: ['offers', i, 'validUntil'] });
