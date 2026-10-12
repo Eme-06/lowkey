@@ -30,6 +30,16 @@ scripts/           generador de la semilla SQL desde el catálogo (npm run db:se
 prototipo/         prototipo HTML original (referencia visual; ya no se usa)
 ```
 
+## API de ofertas (Fase 4)
+
+`GET /api/offers?region=US` devuelve `{ generatedAt, region, offers[] }` con las ofertas vigentes de un país (por defecto `US`). Es una función de Cloudflare Pages (`functions/api/offers.ts`) con la lógica en `src/lib/offers-api.ts`.
+
+- Lee la vista `offers_public` de Supabase **solo con la clave pública**; la seguridad por filas decide qué se ve. La clave de servicio no existe en el código web (una prueba lo vigila).
+- Caché en el borde: 10 min fresca; de 10 min a 1 h se sirve al instante y se refresca en segundo plano; si Supabase cae, se sirve la última copia buena hasta 24 h. Sin copia, responde 503 y la web usa su copia estática.
+- Cabeceras útiles: `x-lowkey-cache` (`HIT`, `MISS` o `STALE`) y `x-generated-at`.
+- Configuración pública en `wrangler.toml`. `public/_routes.json` limita la función a `/api/*`.
+- **Aún no está desplegada:** falta crear el proyecto de Cloudflare Pages (ver "Pendiente antes de publicar").
+
 ## Cómo añadir o cambiar un juego
 
 1. Edita `src/content/games.ts`: copia una ficha existente y cambia sus datos.
@@ -67,5 +77,7 @@ El catálogo actual (18 juegos de Steam) se verificó **a mano el 11 de octubre 
 - Más tiendas (GOG, Epic, itch.io) y juegos gratis para conservar o por tiempo limitado, verificados uno a uno.
 - Revisión legal de privacidad, cookies y términos (hoy son borradores).
 - Dominio y hosting compatible con uso comercial; definir `NEXT_PUBLIC_SITE_URL`.
+- Crear el proyecto de Cloudflare Pages (conectar este repositorio, comando `npm run build`, carpeta `out`) para que `/api/offers` quede en línea.
+- **Revisar los precios a diario mientras sean manuales:** a las 48 h sin revisar pasan a "no verificados" y a los 7 días la API los oculta.
 - Pruebas de accesibilidad y recorrido E2E en móvil.
 - Correo de contacto y canal para reportar precios vencidos.

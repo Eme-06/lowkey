@@ -1,0 +1,10 @@
+# Cloudflare Pages: sitio estático (carpeta out/) + función /api/offers (carpeta functions/).
+# Estas variables son PÚBLICAS por diseño: la clave "publishable" de Supabase va en el navegador y solo puede leer
+# lo que permiten las políticas de seguridad (RLS). NUNCA pongas aquí la clave secreta de servicio de Supabase.
+name = "lowkey"
+compatibility_date = "2026-10-01"
+pages_build_output_dir = "./out"
+
+[vars]
+SUPABASE_URL = "https://dtlnzppmxitidamfykhi.supabase.co"
+SUPABASE_PUBLISHABLE_KEY = "sb_publishable_F01ZDNBvSY2H5P-l-a1DCQ_QESMvQsL"
