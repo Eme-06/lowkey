@@ -3,8 +3,8 @@ import type { Banner, Country, EvidenceLevel, Store, StoreId, Tier } from '@/lib
 
 export const SITE_NAME = 'LowKey';
 export const SLOGAN = 'Grandes juegos, pequeños presupuestos';
-/** Dirección pública del sitio. Se define con NEXT_PUBLIC_SITE_URL al publicar. */
-export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://lowkey.example';
+/** Dirección pública del sitio. Con un dominio propio, define NEXT_PUBLIC_SITE_URL al compilar. */
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://lowkey.emedelaros.workers.dev').replace(/\/+$/, '');
 
 /** Tiendas. Hoy solo hay precios verificados de Steam; el resto está listo para cuando se aprueben las fuentes. */
 export const STORES: Record<StoreId, Store> = {
