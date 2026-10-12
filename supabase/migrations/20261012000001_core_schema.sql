@@ -13,7 +13,7 @@ create type public.evidence_level   as enum ('publicados', 'probado', 'comunidad
 create type public.sync_status      as enum ('running', 'ok', 'partial', 'error', 'skipped');
 
 create function public.set_updated_at() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = '' as $$
 begin
   new.updated_at = now();
   return new;
@@ -134,6 +134,10 @@ create table public.offers_current (
 create index offers_current_game_idx on public.offers_current (game_slug);
 create index offers_current_valid_until_idx on public.offers_current (valid_until);
 create index offers_current_checked_at_idx on public.offers_current (checked_at);
+-- Índices de las claves foráneas (Postgres no los crea solo).
+create index offers_current_store_idx on public.offers_current (store_id);
+create index offers_current_source_idx on public.offers_current (source_id);
+create index source_configs_store_idx on public.source_configs (store_id);
 
 create trigger offers_current_updated_at before update on public.offers_current
   for each row execute function public.set_updated_at();
@@ -170,9 +174,10 @@ create table public.price_history (
 );
 
 create index price_history_lookup_idx on public.price_history (game_slug, store_id, region, currency, recorded_at desc);
+create index price_history_store_idx on public.price_history (store_id);
 
 create function public.record_price_change() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = '' as $$
 begin
   if tg_op = 'INSERT'
      or new.price_cents is distinct from old.price_cents

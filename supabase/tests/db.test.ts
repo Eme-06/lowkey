@@ -224,6 +224,15 @@ describe('seguridad: escritura', () => {
     expect(await count(`select 1 from offers_current where price_cents = 480`)).toBe(1);
   });
 
+  it('las funciones internas fijan su search_path (sin esquema mutable)', async () => {
+    const r = await db.query<{ proname: string; proconfig: string[] | null }>(
+      `select p.proname, p.proconfig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public' and p.proname in ('set_updated_at', 'record_price_change') order by p.proname`,
+    );
+    expect(r.rows.map((x) => x.proname)).toEqual(['record_price_change', 'set_updated_at']);
+    for (const row of r.rows) expect(row.proconfig, row.proname).toContain('search_path=""');
+  });
+
   it('las funciones internas no son ejecutables por anon ni authenticated', async () => {
     for (const role of ['anon', 'authenticated']) {
       for (const fn of ['public.set_updated_at()', 'public.record_price_change()']) {

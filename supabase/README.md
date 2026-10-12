@@ -1,6 +1,10 @@
 # Base de datos de LowKey (Supabase)
 
-Esquema de Postgres para el backend. **Todavía no hay ningún proyecto de Supabase conectado:** estos archivos están listos y probados, pero nadie los ha aplicado en la nube.
+Esquema de Postgres para el backend.
+
+**Proyecto en la nube (creado el 2026-10-12):** `lowkey`, organización "Eme", plan Free (US$ 0), región `us-east-1`. Referencia `dtlnzppmxitidamfykhi`, URL de la API `https://dtlnzppmxitidamfykhi.supabase.co`. Ya tiene las migraciones y la semilla aplicadas (18 juegos, 18 ofertas) y se comprobó con la clave pública: solo lee, no escribe. Las claves **secretas** (`service_role`, contraseña de la base) nunca se guardan en el repositorio.
+
+Las migraciones de este directorio son el estado final. En la nube se aplicaron como tres migraciones (`core_schema`, `rls_and_grants`, `harden_function_search_path`); el contenido es el mismo.
 
 ## Qué hay aquí
 
@@ -28,7 +32,7 @@ tests/        pruebas con un Postgres real en memoria (PGlite): npm test
 - Escribir solo puede `service_role`. **Esa clave es secreta**: va únicamente en variables de entorno del servidor (la Edge Function), nunca en el frontend ni en el repositorio.
 - Una oferta no puede guardarse con descuento sin precio anterior válido, con precio con decimales, con enlace que no sea HTTPS o con vigencia anterior a la revisión. Un juego no puede tener imagen sin permiso confirmado.
 
-## Cómo aplicarlo (lo haces tú)
+## Cómo aplicarlo en otro proyecto (por ejemplo, uno nuevo o de pruebas)
 
 1. En [supabase.com](https://supabase.com) crea un proyecto (plan Free). Anota la región y guarda la contraseña de la base de datos.
 2. En el proyecto abre **SQL Editor** y ejecuta, en este orden, el contenido de:
