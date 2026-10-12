@@ -33,7 +33,8 @@ beforeAll(async () => {
     create role service_role nologin bypassrls;
     grant usage on schema public to anon, authenticated, service_role;
   `);
-  for (const f of readdirSync(join(root, 'migrations')).sort()) await db.exec(read(`migrations/${f}`));
+  // La migración del programador necesita pg_cron, pg_net y vault, que PGlite no trae: se verifica en el proyecto real.
+  for (const f of readdirSync(join(root, 'migrations')).sort().filter((n) => !n.includes('scheduler'))) await db.exec(read(`migrations/${f}`));
   await db.exec(read('seed.sql'));
 });
 

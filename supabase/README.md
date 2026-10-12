@@ -4,7 +4,31 @@ Esquema de Postgres para el backend.
 
 **Proyecto en la nube (creado el 2026-10-12):** `lowkey`, organización "Eme", plan Free (US$ 0), región `us-east-1`. Referencia `dtlnzppmxitidamfykhi`, URL de la API `https://dtlnzppmxitidamfykhi.supabase.co`. Ya tiene las migraciones y la semilla aplicadas (18 juegos, 18 ofertas) y se comprobó con la clave pública: solo lee, no escribe. Las claves **secretas** (`service_role`, contraseña de la base) nunca se guardan en el repositorio.
 
-Las migraciones de este directorio son el estado final. En la nube se aplicaron como tres migraciones (`core_schema`, `rls_and_grants`, `harden_function_search_path`); el contenido es el mismo.
+Las migraciones de este directorio son el estado final. En la nube se aplicaron con otros nombres y la 1 y la 2 incluyen un ajuste posterior (`harden_function_search_path`); el contenido final es el mismo.
+
+## Sincronización de precios (Fase 3)
+
+```
+functions/_shared/   motor sin dependencias de Deno: tipos, validación, reintentos, ejecutor, acceso a datos, manejador HTTP
+functions/sync-source/index.ts   la Edge Function (solo cablea lo anterior)
+migrations/…0003_sync_sources.sql   tiendas y fuentes de proveedores, TODAS APAGADAS, y la tabla app_settings
+migrations/…0004_scheduler.sql      secreto interno, funciones y tareas de pg_cron
+tests/sync.test.ts   37 pruebas del motor contra Postgres real en memoria
+```
+
+**Cómo funciona:** cada 30 minutos `pg_cron` llama a `public.invoke_sync_tick()`, que envía una petición a la Edge Function con un secreto generado en la bóveda de la base de datos (nadie lo copia ni lo ve). La función ejecuta solo las fuentes **activas** a las que les toca según su `interval_minutes`. La fuente `manual-editorial` nunca se ejecuta: sus precios los actualizas tú.
+
+**Reglas que cumple el motor (todas probadas):**
+- Se empareja por Steam App ID; lo que no está en el catálogo se ignora.
+- El descuento se calcula con los importes y solo existe con un precio anterior válido (nunca se confía en el del proveedor).
+- Un fallo pasajero (429, 5xx, red) se reintenta con espera creciente y respetando `Retry-After`; si es largo, no se espera: se anota y no se toca nada. **Nunca se borra ni se modifica una oferta por un error.**
+- Se rechazan precios no enteros, enlaces sin HTTPS, precio 0 en un juego de pago y bajadas de más del 90 % (quedan sin cambios hasta revisarlas).
+- Cada ejecución deja una fila en `sync_runs` (`ok`, `partial`, `error` o `skipped`); las que quedan colgadas se cierran solas.
+- Las ofertas que dejan de actualizarse envejecen: pasan a "no verificadas" (`stale_after`) y a los 7 días se ocultan.
+
+**Los 4 adaptadores de proveedores (Green Man Gaming, Fanatical/Awin, GOG, GG.deals) NO están implementados.** Cada uno necesita primero una aprobación o credencial del proveedor y su formato de feed; inventarlo daría precios falsos. Mientras tanto, si alguien los activa, fallan con un mensaje claro (`skipped`) sin tocar nada. Para activar uno: conseguir la aprobación → escribir su adaptador en `functions/_shared/adapters.ts` → probarlo con una muestra real → `update source_configs set enabled = true where id = '…'`.
+
+**Detalle de este proyecto:** la URL de la función está en `app_settings` (`sync_function_url`), porque cambia en cada proyecto. La función se desplegó con `verify_jwt = false` y se protege con ese secreto; con la CLI sería `supabase functions deploy sync-source --no-verify-jwt`.
 
 ## Qué hay aquí
 
