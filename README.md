@@ -27,7 +27,6 @@ src/
 public/juegos/     portadas de los juegos (copia propia, <slug>.jpg)
 supabase/          esquema de Postgres (migraciones, RLS, semilla) y sus pruebas: ver supabase/README.md
 scripts/           generador de la semilla SQL desde el catálogo (npm run db:seed)
-prototipo/         prototipo HTML original (referencia visual; ya no se usa)
 ```
 
 ## API de ofertas (Fase 4)
