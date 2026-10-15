@@ -1,4 +1,4 @@
-// Filtros y orden de los listados (puros, sin React, con pruebas).
+// Filtros y orden de los listados (puros, sin React).
 import type { Game, StoreId, Tier, TierId } from './types';
 import { GPU_RANK, bestOffer, hasActiveOffer } from './games';
 import { daysLeft } from './dates';

@@ -13,12 +13,11 @@ functions/_shared/   motor sin dependencias de Deno: tipos, validación, reinten
 functions/sync-source/index.ts   la Edge Function (solo cablea lo anterior)
 migrations/…0003_sync_sources.sql   tiendas y fuentes de proveedores, TODAS APAGADAS, y la tabla app_settings
 migrations/…0004_scheduler.sql      secreto interno, funciones y tareas de pg_cron
-tests/sync.test.ts   37 pruebas del motor contra Postgres real en memoria
 ```
 
 **Cómo funciona:** cada 30 minutos `pg_cron` llama a `public.invoke_sync_tick()`, que envía una petición a la Edge Function con un secreto generado en la bóveda de la base de datos (nadie lo copia ni lo ve). La función ejecuta solo las fuentes **activas** a las que les toca según su `interval_minutes`. La fuente `manual-editorial` nunca se ejecuta: sus precios los actualizas tú.
 
-**Reglas que cumple el motor (todas probadas):**
+**Reglas que cumple el motor:**
 - Se empareja por Steam App ID; lo que no está en el catálogo se ignora.
 - El descuento se calcula con los importes y solo existe con un precio anterior válido (nunca se confía en el del proveedor).
 - Un fallo pasajero (429, 5xx, red) se reintenta con espera creciente y respetando `Retry-After`; si es largo, no se espera: se anota y no se toca nada. **Nunca se borra ni se modifica una oferta por un error.**
@@ -35,16 +34,17 @@ tests/sync.test.ts   37 pruebas del motor contra Postgres real en memoria
 ```
 migrations/…0005_steam_source_and_history.sql   fuente `steam-store` (APAGADA), lectura pública de price_history y vista price_lows
 functions/_shared/steam.ts                      adaptador de la tienda de Steam
-tests/steam.test.ts, tests/history.test.ts      pruebas del adaptador (con la red simulada) y de la seguridad del historial
 ```
 
 **El adaptador de Steam** pide `store.steampowered.com/api/appdetails` (EE. UU., USD) con **una sola petición por lote de 50 juegos** (`filters=price_overview`). Los juegos que no son de pago y vienen sin precio se confirman con `is_free` antes de publicar un precio 0. Un juego de pago sin precio, una respuesta con `success=false`, otra moneda o un importe que no sea entero se **omiten** (la oferta existente se queda como está y envejece). 429, 403, 5xx y red caída son fallos pasajeros: se reintenta con espera y respetando `Retry-After`; no se toca ninguna oferta. Es un endpoint **no documentado oficialmente**: puede cambiar sin aviso y limita las peticiones (~200 cada 5 min).
 
 **El motor ahora conserva la fecha de fin** (`valid_until`) cuando la fuente no la informa, mientras el precio no cambie y la fecha siga en el futuro (Steam no la publica). Si el precio cambia, la fecha se borra.
 
-**Para activar la fuente de Steam** (nada de esto se ha hecho en el proyecto en la nube; hasta entonces todo sigue como antes):
+**Estado en el proyecto en la nube (2026-10-15):** la migración 0005 está aplicada, la Edge Function `sync-source` está desplegada con el adaptador y la fuente `steam-store` está **encendida** (cada hora). En la primera pasada leyó los 18 juegos y los precios coincidieron con los verificados a mano.
+
+**Para activar la fuente de Steam en otro proyecto:**
 1. Aplicar la migración 0005 (SQL Editor o `supabase db push`). Es solo aditiva: una fuente apagada, una política de lectura y una vista.
-2. Volver a desplegar la Edge Function `sync-source` (lleva el adaptador): `supabase functions deploy sync-source --no-verify-jwt`.
+2. Desplegar la Edge Function `sync-source` (lleva el adaptador): `supabase functions deploy sync-source --no-verify-jwt`.
 3. Encender la fuente: `update source_configs set enabled = true where id = 'steam-store';` y esperar al siguiente tick (cada 30 min), o forzar una ejecución con `{ "source_id": "steam-store", "force": true }`.
 4. Comprobar `select * from sync_runs order by id desc limit 5;` y que `offers_current.source_id` de los juegos de Steam pase a `steam-store`.
 
@@ -56,8 +56,7 @@ tests/steam.test.ts, tests/history.test.ts      pruebas del adaptador (con la re
 
 ```
 migrations/   SQL en orden: 1) tablas y restricciones, 2) seguridad (RLS y permisos)
-seed.sql      datos iniciales GENERADOS desde src/content (18 juegos y sus ofertas). No se edita a mano
-tests/        pruebas con un Postgres real en memoria (PGlite): npm test
+seed.sql      datos iniciales: 18 juegos y sus ofertas (salen de src/content)
 ```
 
 | Tabla / vista | Para qué sirve | ¿Quién la lee? |
@@ -71,7 +70,7 @@ tests/        pruebas con un Postgres real en memoria (PGlite): npm test
 | `price_history` | cambios de precio (solo cuando cambian, para cuidar los 500 MB) | público **solo lectura** desde la migración 0005 (sin `id`, solo precios de tiendas activas); escribe solo `service_role` |
 | `price_lows` | vista: mínimo, máximo y "vigilado desde" por juego, país y moneda | público (desde la migración 0005) |
 
-## Reglas de seguridad (probadas)
+## Reglas de seguridad
 
 - Todas las tablas tienen RLS activada. **No existe ninguna política de insert, update ni delete**: con la clave pública nadie puede escribir.
 - `anon` y `authenticated` solo leen. No ven `source_id`, `sync_runs` ni `source_configs`; de `price_history` solo ven las columnas públicas listadas arriba (migración 0005).
@@ -93,10 +92,9 @@ Si prefieres la línea de comandos: instala la [CLI de Supabase](https://supabas
 
 ## Cómo cambiar el catálogo
 
-1. Edita `src/content/games.ts`.
-2. `npm run db:seed` regenera `supabase/seed.sql`.
-3. `npm test` falla si `seed.sql` quedó desfasado del catálogo.
-4. Ejecuta `seed.sql` otra vez en Supabase (es idempotente: actualiza lo que existe y no duplica).
+1. Edita `src/content/games.ts` (lo que ve la web).
+2. Refleja el mismo cambio en `supabase/seed.sql` a mano (copia el bloque de otro juego y cambia sus datos; los importes van en centavos enteros). Ya no hay un generador automático.
+3. Ejecuta `seed.sql` otra vez en Supabase (es idempotente: actualiza lo que existe y no duplica).
 
 ## Límites del plan Free que conviene recordar
 

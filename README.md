@@ -9,7 +9,6 @@ Requisitos: Node 20 o superior.
 ```bash
 npm install
 npm run dev        # desarrollo en http://localhost:3000
-npm test           # pruebas (Vitest)
 npm run typecheck  # comprobación de tipos
 npm run build      # genera el sitio estático en la carpeta out/
 ```
@@ -23,21 +22,20 @@ src/
 ├─ app/            rutas (App Router): inicio, /ofertas, /gratis, /pc-modesta, /guias, /juego/[slug], legales
 ├─ components/     interfaz (cabecera, tarjetas, carruseles, listados con filtros, ficha de juego…)
 ├─ content/        catálogo editable: juegos, guías, tiendas, países, niveles de PC, banner
-└─ lib/            lógica pura y probada: tipos, validación (zod), filtros, dinero, fechas
+└─ lib/            lógica pura: tipos, filtros, dinero, fechas, ofertas en vivo e historial de precios
 public/juegos/     portadas de los juegos (copia propia, <slug>.jpg)
-supabase/          esquema de Postgres (migraciones, RLS, semilla) y sus pruebas: ver supabase/README.md
-scripts/           generador de la semilla SQL desde el catálogo (npm run db:seed)
+supabase/          esquema de Postgres (migraciones, RLS, semilla) y la función de sincronización: ver supabase/README.md
 ```
 
 ## API de ofertas (Fase 4)
 
 `GET /api/offers?region=US` devuelve `{ generatedAt, region, offers[] }` con las ofertas vigentes de un país (por defecto `US`). Es un Worker de Cloudflare (`worker/index.ts`) con la lógica en `src/lib/offers-api.ts`; el resto de rutas las sirve como archivos estáticos desde `out/`.
 
-- Lee la vista `offers_public` de Supabase **solo con la clave pública**; la seguridad por filas decide qué se ve. La clave de servicio no existe en el código web (una prueba lo vigila).
+- Lee la vista `offers_public` de Supabase **solo con la clave pública**; la seguridad por filas decide qué se ve. La clave de servicio no existe en el código web.
 - Caché en el borde: 10 min fresca; de 10 min a 1 h se sirve al instante y se refresca en segundo plano; si Supabase cae, se sirve la última copia buena hasta 24 h. Sin copia, responde 503 y la web usa su copia estática.
 - Cabeceras útiles: `x-lowkey-cache` (`HIT`, `MISS` o `STALE`) y `x-generated-at`.
 - Configuración pública en `wrangler.toml`; `run_worker_first = ["/api/*"]` hace que solo la API pase por el Worker y las páginas se sirvan como archivos estáticos.
-- Se probó con el simulador oficial (`npx wrangler dev`) contra la base de datos real. Esa prueba descubrió un fallo de Cloudflare ("Illegal invocation" al usar `fetch` como método) que ya está corregido y cubierto por una prueba.
+- Se probó con el simulador oficial (`npx wrangler dev`) contra la base de datos real. Esa prueba descubrió un fallo de Cloudflare ("Illegal invocation" al usar `fetch` como método) que ya está corregido.
 - Para verla en local: `npm run build` y luego `npx wrangler dev`.
 
 ## Historial de precios y mínimo registrado (Fase 6)
@@ -49,16 +47,16 @@ Lo más útil de un comparador de precios: saber si el precio de hoy es bueno co
 - Misma caché del borde que `/api/offers` (10 min fresca, 1 h con revalidación, 24 h si Supabase cae) y solo la clave pública. Dos rutas nuevas, sin tocar el resto.
 - En la ficha de un juego de pago: etiqueta **"Mínimo registrado"** o **"Cerca del mínimo"** en la caja de compra, un gráfico escalonado, un resumen (mínimo, máximo, desde cuándo se vigila) y una tabla con los cambios (alternativa accesible al gráfico). En las tarjetas, la misma etiqueta.
 - **Honestidad:** LowKey solo conoce los precios desde que empezó a vigilar cada juego, así que se habla de *mínimo registrado* y siempre se dice desde cuándo (no es el mínimo de toda la historia de la tienda). Si el precio nunca ha cambiado, no se presume de mínimo: se explica que aún no hay con qué comparar.
-- Lógica pura y probada en `src/lib/history.ts` (veredicto, series, geometría del gráfico); la API en `src/lib/history-api.ts`; la web en `src/components/PriceHistory.tsx`.
+- Lógica pura en `src/lib/history.ts` (veredicto, series, geometría del gráfico); la API en `src/lib/history-api.ts`; la web en `src/components/PriceHistory.tsx`.
 - **Requiere la migración 0005** (abre `price_history` en solo lectura y crea la vista `price_lows`). Hasta aplicarla, `/api/history` y `/api/lows` responden 503 y la web simplemente no muestra historial.
 
 ## Cómo añadir o cambiar un juego
 
 1. Edita `src/content/games.ts`: copia una ficha existente y cambia sus datos.
 2. Cada precio lleva su tienda, `checkedAt` (cuándo lo revisaste), `validUntil` (cuándo vence, o `null`) y el enlace oficial (HTTPS).
-3. Ejecuta `npm test`: la validación avisa si falta algo (precio negativo, enlace sin HTTPS, vigencia anterior a la revisión, oferta sin descuento…).
+3. Ejecuta `npm run typecheck` para comprobar que la ficha tiene todos sus campos.
 4. Escribe los precios en dólares (`steam(appId, 4.99, …)`): el helper los guarda como **centavos enteros** (`priceCents`), con `currency: 'USD'` y `region: 'US'`.
-5. La portada se deriva sola: `steamAppId` sale de `sourceUrl` (`/app/<id>/`) y la imagen se espera en `public/juegos/<slug>.jpg`. Para descargarla: `https://cdn.akamai.steamstatic.com/steam/apps/<id>/header.jpg`. La prueba `portadas` falla si falta el archivo.
+5. La portada se deriva sola: `steamAppId` sale de `sourceUrl` (`/app/<id>/`) y la imagen se espera en `public/juegos/<slug>.jpg`. Para descargarla: `https://cdn.akamai.steamstatic.com/steam/apps/<id>/header.jpg`. Si falta el archivo, la web usa la URL de la tienda y, si también falla, el degradado.
 6. `art` (dos colores) es el degradado de respaldo si la portada no carga.
 
 ## Decisiones
