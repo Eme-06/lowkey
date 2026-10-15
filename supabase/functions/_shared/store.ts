@@ -51,17 +51,26 @@ const mapSource = (r: Record<string, unknown>): SourceConfig => ({
   config: (typeof r.config === 'string' ? JSON.parse(r.config) : r.config ?? {}) as Record<string, unknown>,
 });
 
-/** Inserta o actualiza ofertas por juego + tienda + país + moneda. Nunca borra. */
+/**
+ * Inserta o actualiza ofertas por juego + tienda + país + moneda. Nunca borra.
+ * El lote viaja como TEXTO (`$1::text::jsonb`): con `$1::jsonb`, postgres.js (Edge Function) lo vuelve a codificar como JSON
+ * y la base recibe una cadena en vez de una lista ("cannot call jsonb_to_recordset on a non-array"). PGlite no lo reproduce.
+ */
 const UPSERT_SQL = `
 insert into public.offers_current
   (game_slug, store_id, region, currency, available, price_cents, old_price_cents, discount, valid_until, checked_at, stale_after, source_id, url, affiliate_url)
 select game_slug, store_id, region, currency, available, price_cents, old_price_cents, discount, valid_until, checked_at, stale_after, source_id, url, affiliate_url
-from jsonb_to_recordset($1::jsonb) as x(
+from jsonb_to_recordset($1::text::jsonb) as x(
   game_slug text, store_id text, region text, currency text, available boolean, price_cents int, old_price_cents int,
   discount smallint, valid_until timestamptz, checked_at timestamptz, stale_after timestamptz, source_id text, url text, affiliate_url text)
 on conflict (game_slug, store_id, region, currency) do update set
   available = excluded.available, price_cents = excluded.price_cents, old_price_cents = excluded.old_price_cents,
-  discount = excluded.discount, valid_until = excluded.valid_until, checked_at = excluded.checked_at,
+  discount = excluded.discount,
+  -- Si la fuente no informa de la fecha de fin (Steam no la publica), se conserva la conocida mientras el precio no cambie y siga en el futuro.
+  valid_until = coalesce(excluded.valid_until,
+    case when offers_current.price_cents is not distinct from excluded.price_cents and offers_current.valid_until > excluded.checked_at
+         then offers_current.valid_until end),
+  checked_at = excluded.checked_at,
   stale_after = excluded.stale_after, source_id = excluded.source_id, url = excluded.url, affiliate_url = excluded.affiliate_url`;
 
 export function createStore(sql: SqlClient): Store {

@@ -6,10 +6,12 @@ import type { CSSProperties } from 'react';
 import { EVIDENCE_LABEL, STORES } from '@/content/catalog';
 import { checkedLabel, expiryLabel, expiryTone } from '@/lib/dates';
 import { GPU_LABEL, bestOffer, formatGb, isOfferStale } from '@/lib/games';
+import { summaryFromLow } from '@/lib/history';
 import { formatUsd } from '@/lib/money';
 import type { Game } from '@/lib/types';
 import { GameImage } from './GameImage';
 import { Icon } from './Icon';
+import { LowTag } from './PriceHistory';
 import { useApp } from './Providers';
 
 const BADGE_TEXT: Record<string, string> = {
@@ -46,11 +48,14 @@ export function ExpiryRow({ game }: { game: Game }) {
 }
 
 export function GameCard({ game }: { game: Game }) {
-  const { money, country, now } = useApp();
+  const { money, country, now, lowOf } = useApp();
   const best = bestOffer(game, now);
   const price = money(best.priceCents!, best.regional);
   const free = best.priceCents === 0;
   const href = `/juego/${game.slug}/`;
+  // Solo las compras tienen historial que comparar; el mínimo se calcula con el precio de hoy en dólares.
+  const low = game.kind === 'deal' && best.currency === 'USD' ? lowOf(game.slug) : undefined;
+  const lowSummary = low ? summaryFromLow(low, best.priceCents!, now.getTime()) : null;
 
   return (
     <article className="card">
@@ -74,6 +79,7 @@ export function GameCard({ game }: { game: Game }) {
           </span>
         </div>
         <ExpiryRow game={game} />
+        <LowTag summary={lowSummary} />
         <div className="price-row">
           <span className={`price${free ? ' free' : ''}`} title={free ? undefined : `Precio en la tienda de EE. UU.: ${formatUsd(best.priceCents!)}`}>
             {price.approx && (

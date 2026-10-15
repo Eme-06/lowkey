@@ -340,6 +340,23 @@ h1, h2, h3, p { margin: 0; }
 .fact { padding: 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); display: grid; gap: 4px; }
 .fact small { color: var(--muted); font-size: 12px; font-weight: 600; }
 .fact b { font-size: 14px; font-weight: 600; }
+
+/* ---------- Historial de precios ---------- */
+.lowtag { display: inline-flex; align-items: center; gap: 5px; width: fit-content; justify-self: start; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.4; background: var(--success-bg); color: var(--success); border: 1px solid var(--success-border); }
+.lowtag.near-low { background: var(--amber-bg); color: var(--amber); border-color: var(--amber-border); }
+.hist-chart { margin-top: 14px; padding: 10px 6px 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.hist-chart svg { display: block; max-width: 100%; height: auto; }
+.hist-grid { stroke: var(--border); stroke-width: 1; }
+.hist-axis { fill: var(--muted); font-size: 12px; }
+.hist-line { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+.hist-low { fill: var(--success); stroke: var(--bg); stroke-width: 2; }
+.hist-lowlabel { fill: var(--success); font-size: 12px; font-weight: 700; }
+.hist-table { margin-top: 12px; font-size: 13.5px; }
+.hist-table summary { cursor: pointer; color: var(--accent); font-weight: 600; width: fit-content; }
+.hist-table summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 4px; }
+.hist-table table { width: 100%; margin-top: 8px; border-collapse: collapse; }
+.hist-table th, .hist-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.hist-table th { color: var(--muted); font-size: 12px; font-weight: 700; }
 .aside { position: sticky; top: 92px; display: grid; gap: 16px; }
 .buybox { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 24px; display: grid; gap: 16px; box-shadow: var(--shadow); }
 .buybox .badge { position: static; width: fit-content; }

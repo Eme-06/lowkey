@@ -265,8 +265,8 @@ describe('sincronización: fallos del proveedor (nunca se borra nada)', () => {
     expect(await offers()).toEqual([]);
   });
 
-  it('los cuatro adaptadores de proveedores siguen pendientes y lo dicen claramente', async () => {
-    expect(Object.keys(ADAPTERS).sort()).toEqual(['fanatical-awin', 'ggdeals-api', 'gmg-feed', 'gog-feed']);
+  it('los tres adaptadores de proveedores siguen pendientes y lo dicen claramente (solo Steam es real)', async () => {
+    expect(Object.keys(ADAPTERS).sort()).toEqual(['fanatical-awin', 'gmg-feed', 'gog-feed', 'steam-store']);
     const s = await run(ADAPTERS['gmg-feed']);
     expect(s.status).toBe('skipped');
     expect(s.errors[0]).toMatch(/adaptador pendiente/);

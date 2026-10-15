@@ -5,6 +5,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { COUNTRIES, DEFAULT_COUNTRY } from '@/content/catalog';
 import { GAMES } from '@/content/games';
 import { DATA_AS_OF } from '@/lib/dates';
+import type { LowDto } from '@/lib/history-api';
+import { fetchLowsList } from '@/lib/live-history';
 import { fetchLiveOffers, mergeLiveOffers, type LiveOffers, type LiveStatus } from '@/lib/live-offers';
 import type { Country, Game, Regional } from '@/lib/types';
 import { formatMoney, type Money } from '@/lib/money';
@@ -38,6 +40,8 @@ interface AppState {
   liveStatus: LiveStatus;
   /** Momento en que la API generó las ofertas que se están mostrando (solo con liveStatus 'live'). */
   liveGeneratedAt: string | null;
+  /** Mínimo registrado de un juego (USD, EE. UU.). undefined si la API del historial no respondió o no hay historial. */
+  lowOf: (slug: string) => LowDto | undefined;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -67,11 +71,17 @@ export function Providers({ children }: { children: ReactNode }) {
   const [now, setNow] = useState<Date>(() => new Date(DATA_AS_OF));
   const [live, setLive] = useState<LiveOffers | null>(null);
   const [liveStatus, setLiveStatus] = useState<LiveStatus>('loading');
+  const [lows, setLows] = useState<Map<string, LowDto>>(new Map());
 
   // Ofertas en vivo: se piden al montar y cada 10 min. Si fallan, se conserva lo último bueno o la copia estática.
+  // Los mínimos registrados se piden aparte, sin esperarse entre sí: el historial nunca retrasa las ofertas, y si falla
+  // simplemente no se muestran etiquetas de mínimo.
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
+      fetchLowsList().then((lowList) => {
+        if (!cancelled && lowList) setLows(new Map(lowList.map((l) => [l.game, l])));
+      });
       const result = await fetchLiveOffers();
       if (cancelled) return;
       if (result && result.offers.length) {
@@ -136,8 +146,9 @@ export function Providers({ children }: { children: ReactNode }) {
       getGame: (slug) => games.find((g) => g.slug === slug),
       liveStatus,
       liveGeneratedAt: live?.generatedAt ?? null,
+      lowOf: (slug) => lows.get(slug),
     }),
-    [theme, setTheme, country, setCountry, countryOpen, now, games, liveStatus, live],
+    [theme, setTheme, country, setCountry, countryOpen, now, games, liveStatus, live, lows],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

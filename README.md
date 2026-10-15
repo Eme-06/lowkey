@@ -41,6 +41,18 @@ prototipo/         prototipo HTML original (referencia visual; ya no se usa)
 - Se probó con el simulador oficial (`npx wrangler dev`) contra la base de datos real. Esa prueba descubrió un fallo de Cloudflare ("Illegal invocation" al usar `fetch` como método) que ya está corregido y cubierto por una prueba.
 - Para verla en local: `npm run build` y luego `npx wrangler dev`.
 
+## Historial de precios y mínimo registrado (Fase 6)
+
+Lo más útil de un comparador de precios: saber si el precio de hoy es bueno comparándolo con el pasado.
+
+- `GET /api/history?game=<slug>&region=US` devuelve cada **cambio** de precio de un juego (los puntos se guardan solo cuando el precio cambia; el precio rige hasta el siguiente punto).
+- `GET /api/lows?region=US` devuelve el mínimo registrado de cada juego, su máximo y desde cuándo se vigila (para las etiquetas de los listados).
+- Misma caché del borde que `/api/offers` (10 min fresca, 1 h con revalidación, 24 h si Supabase cae) y solo la clave pública. Dos rutas nuevas, sin tocar el resto.
+- En la ficha de un juego de pago: etiqueta **"Mínimo registrado"** o **"Cerca del mínimo"** en la caja de compra, un gráfico escalonado, un resumen (mínimo, máximo, desde cuándo se vigila) y una tabla con los cambios (alternativa accesible al gráfico). En las tarjetas, la misma etiqueta.
+- **Honestidad:** LowKey solo conoce los precios desde que empezó a vigilar cada juego, así que se habla de *mínimo registrado* y siempre se dice desde cuándo (no es el mínimo de toda la historia de la tienda). Si el precio nunca ha cambiado, no se presume de mínimo: se explica que aún no hay con qué comparar.
+- Lógica pura y probada en `src/lib/history.ts` (veredicto, series, geometría del gráfico); la API en `src/lib/history-api.ts`; la web en `src/components/PriceHistory.tsx`.
+- **Requiere la migración 0005** (abre `price_history` en solo lectura y crea la vista `price_lows`). Hasta aplicarla, `/api/history` y `/api/lows` responden 503 y la web simplemente no muestra historial.
+
 ## Cómo añadir o cambiar un juego
 
 1. Edita `src/content/games.ts`: copia una ficha existente y cambia sus datos.
@@ -60,7 +72,7 @@ prototipo/         prototipo HTML original (referencia visual; ya no se usa)
 - **Tiendas oficiales vs. keyshops.** `Store.category` los separa; `SHOW_KEYSHOPS` (`catalog.ts`) está en `false` hasta tener 1 o 2 fuentes aprobadas.
 - **Portadas.** Cada juego guarda `image {src, remoteUrl, rights, attribution, checkedAt, alt}`. Se sirve la copia local (`public/juegos/`); si falla, la URL de la tienda; si falla, el degradado. `rights` = `owner-confirmed`: el responsable del sitio confirmó tener permiso. Guarda ese permiso por escrito. Los archivos viven en el sitio, **no** en la base de datos.
 - **Páginas de confianza.** `/metodologia/` (cómo se verifican los precios) y `/afiliados/` (aviso de afiliados), exigidas por las redes de afiliación.
-- **Sin APIs de terceros ni scraping.** Los precios se registran a mano con fuente y fecha, como pide el plan de negocio.
+- **Precios: a mano o desde la API de la propia tienda de Steam.** Hasta ahora todo se registraba a mano con fuente y fecha. La Fase 6 añade un adaptador de Steam (`supabase/functions/_shared/steam.ts`) que lee el endpoint público `store.steampowered.com/api/appdetails` (EE. UU., USD). **Es una decisión que cambia la regla anterior de "sin APIs de terceros ni scraping"**: el endpoint no está documentado oficialmente, puede cambiar sin aviso y limita las peticiones (~200 cada 5 min). Por eso va con reintentos, con una petición por lote y sin tocar nada si la respuesta es rara. Nace **apagado** (ver `supabase/README.md`). No hay scraping de páginas HTML. Steam no publica la fecha de fin de la oferta: el motor conserva la conocida mientras el precio no cambie.
 - **Precarga de enlaces desactivada** (`prefetch={false}`): con esta versión de Next y la exportación estática generaba 404 de precarga.
 
 ## De dónde salen los datos
@@ -79,6 +91,6 @@ El catálogo actual (18 juegos de Steam) se verificó **a mano el 11 de octubre 
 - Revisión legal de privacidad, cookies y términos (hoy son borradores).
 - Dominio y hosting compatible con uso comercial; definir `NEXT_PUBLIC_SITE_URL`.
 - Publicar en Cloudflare: proyecto tipo **Worker** conectado a este repositorio, nombre `lowkey`, comando de compilación `npm run build`, comando de despliegue `npx wrangler deploy` (el valor por defecto) y variable `NODE_VERSION` = `22`.
-- **Revisar los precios a diario mientras sean manuales:** a las 48 h sin revisar pasan a "no verificados" y a los 7 días la API los oculta.
+- **Revisar los precios a diario mientras sean manuales:** a las 48 h sin revisar pasan a "no verificados" y a los 7 días la API los oculta. Se acaba con esto activando la fuente `steam-store` (ver `supabase/README.md`): aplicar la migración 0005, desplegar la Edge Function y encender la fuente.
 - Pruebas de accesibilidad y recorrido E2E en móvil.
 - Correo de contacto y canal para reportar precios vencidos.

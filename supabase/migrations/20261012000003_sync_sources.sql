@@ -11,8 +11,7 @@ on conflict (id) do nothing;
 insert into public.source_configs (id, store_id, kind, enabled, interval_minutes, stale_after_minutes, notes) values
   ('gmg-feed',       'gmg',       'api',  false, 120, 360, 'Green Man Gaming (Business Affiliate API). Pendiente: aprobación, API key y formato del feed.'),
   ('fanatical-awin', 'fanatical', 'feed', false, 120, 360, 'Fanatical vía Awin. Pendiente: aprobación en Awin y feed de productos.'),
-  ('gog-feed',       'gog',       'feed', false, 120, 360, 'GOG (programa de afiliados, comisión orientativa 6 %). Pendiente: aprobación y feed oficial.'),
-  ('ggdeals-api',    null,        'api',  false, 120, 360, 'GG.deals (agrega varias tiendas). La API gratuita es solo no comercial: requiere acuerdo comercial.')
+  ('gog-feed',       'gog',       'feed', false, 120, 360, 'GOG (programa de afiliados, comisión orientativa 6 %). Pendiente: aprobación y feed oficial.')
 on conflict (id) do nothing;
 
 -- Ajustes internos del proyecto (p. ej. la URL de la Edge Function). Privada: solo service_role y el cron.

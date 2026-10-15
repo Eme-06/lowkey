@@ -92,18 +92,21 @@ export function toDto(row: unknown): OfferDto | null {
 
 const COLUMNS = 'game_slug,store_id,region,currency,price_cents,old_price_cents,discount,regional,valid_until,checked_at,url,affiliate_url,is_stale';
 
-export interface FetchOffersOptions {
+export interface FetchRowsOptions {
   supabaseUrl: string;
   /** Clave pública (publishable/anon). Nunca la de servicio. */
   key: string;
-  region: string;
   fetch: typeof fetch;
   timeoutMs?: number;
 }
 
-/** Pide a Supabase las ofertas vigentes de un país. La seguridad por filas (RLS) decide qué se ve. */
-export async function fetchOffers(o: FetchOffersOptions): Promise<OfferDto[]> {
-  const url = `${o.supabaseUrl.replace(/\/+$/, '')}/rest/v1/offers_public?select=${COLUMNS}&region=eq.${encodeURIComponent(o.region)}&order=game_slug.asc,store_id.asc&limit=1000`;
+export interface FetchOffersOptions extends FetchRowsOptions {
+  region: string;
+}
+
+/** Pide filas a la API REST de Supabase (`path` = tabla o vista + consulta, ya codificada). La seguridad por filas (RLS) decide qué se ve. */
+export async function fetchRows(o: FetchRowsOptions, path: string): Promise<unknown[]> {
+  const url = `${o.supabaseUrl.replace(/\/+$/, '')}/rest/v1/${path}`;
   let res: Response;
   try {
     // Se separa de `o` a propósito: en Cloudflare, llamar a `fetch` como método de un objeto falla con "Illegal invocation".
@@ -123,7 +126,13 @@ export async function fetchOffers(o: FetchOffersOptions): Promise<OfferDto[]> {
     throw new UpstreamError('Respuesta de Supabase no válida');
   }
   if (!Array.isArray(body)) throw new UpstreamError('Respuesta de Supabase inesperada');
-  return body.map(toDto).filter((d): d is OfferDto => d !== null);
+  return body;
+}
+
+/** Pide a Supabase las ofertas vigentes de un país. */
+export async function fetchOffers(o: FetchOffersOptions): Promise<OfferDto[]> {
+  const rows = await fetchRows(o, `offers_public?select=${COLUMNS}&region=eq.${encodeURIComponent(o.region)}&order=game_slug.asc,store_id.asc&limit=1000`);
+  return rows.map(toDto).filter((d): d is OfferDto => d !== null);
 }
 
 /** Lo mínimo de la Cache API que usamos (compatible con `caches.default` de Cloudflare). */
@@ -160,15 +169,29 @@ export function errorResponse(status: number, message: string): Response {
   });
 }
 
-export async function serveOffers(region: string, d: ServeDeps): Promise<Response> {
-  // La clave de caché solo depende del país: otros parámetros de la URL no fragmentan la caché.
-  const key = new Request(`https://lowkey.cache/api/offers/${region}`);
+export interface CachedDeps<T> {
+  cache: CacheLike;
+  /** Pide los datos al origen (Supabase). */
+  load: () => Promise<T>;
+  /** Da forma a lo que se envía y se guarda. */
+  toPayload: (data: T, generatedAt: string) => unknown;
+  now: () => number;
+  waitUntil: (p: Promise<unknown>) => void;
+  /** Texto del 503 cuando el origen cae y no hay ninguna copia buena. */
+  unavailableMessage: string;
+}
+
+/**
+ * Sirve una respuesta JSON con la caché de tres capas descrita arriba. `cacheKey` solo debe depender de los parámetros
+ * que cambian el resultado: otros parámetros de la URL no fragmentan la caché.
+ */
+export async function serveCached<T>(cacheKey: string, d: CachedDeps<T>): Promise<Response> {
+  const key = new Request(cacheKey);
 
   const refresh = async (): Promise<{ body: string; at: number }> => {
-    const offers = await d.fetchOffers(region);
+    const data = await d.load();
     const at = d.now();
-    const payload: OffersPayload = { generatedAt: new Date(at).toISOString(), region, offers };
-    const body = JSON.stringify(payload);
+    const body = JSON.stringify(d.toPayload(data, new Date(at).toISOString()));
     // La copia guardada vive 25 h; la frescura se decide con x-generated-at, no con la caducidad de la caché.
     await d.cache.put(key, new Response(body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=90000', 'x-generated-at': String(at) } }));
     return { body, at };
@@ -194,8 +217,19 @@ export async function serveOffers(region: string, d: ServeDeps): Promise<Respons
     const fresh = await refresh();
     return respond(fresh.body, fresh.at, 'MISS');
   } catch (e) {
-    console.error('offers-api: no se pudo refrescar', e instanceof Error ? `${e.name}: ${e.message}` : String(e)); // solo en el registro del servidor
+    console.error('api: no se pudo refrescar', cacheKey, e instanceof Error ? `${e.name}: ${e.message}` : String(e)); // solo en el registro del servidor
     if (cachedBody !== null && age < OFFERS_STALE_IF_ERROR_MS) return respond(cachedBody, cachedAt, 'STALE', 'public, max-age=30');
-    return errorResponse(503, e instanceof UpstreamError ? 'Las ofertas no están disponibles ahora mismo' : 'Error interno');
+    return errorResponse(503, e instanceof UpstreamError ? d.unavailableMessage : 'Error interno');
   }
+}
+
+export async function serveOffers(region: string, d: ServeDeps): Promise<Response> {
+  return serveCached<OfferDto[]>(`https://lowkey.cache/api/offers/${region}`, {
+    cache: d.cache,
+    load: () => d.fetchOffers(region),
+    toPayload: (offers, generatedAt): OffersPayload => ({ generatedAt, region, offers }),
+    now: d.now,
+    waitUntil: d.waitUntil,
+    unavailableMessage: 'Las ofertas no están disponibles ahora mismo',
+  });
 }

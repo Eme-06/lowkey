@@ -59,10 +59,12 @@ export async function runSource(d: RunDeps): Promise<RunSummary> {
   const empty = { runId, sourceId: source.id, seen: 0, upserted: 0, failed: 0, ignored: 0 };
 
   // 1) Pedir los datos. Los fallos pasajeros se reintentan con espera creciente; si no hay forma, se anota y no se toca nada.
+  const games = await store.loadGames();
+  const gameRefs = [...games].map(([steamAppId, g]) => ({ steamAppId, slug: g.slug, kind: g.kind }));
   let records: OfferRecord[];
   for (let attempt = 0; ; attempt++) {
     try {
-      records = await adapter.fetchOffers({ source, now: d.now(), fetch: d.fetch ?? fetch });
+      records = await adapter.fetchOffers({ source, now: d.now(), fetch: d.fetch ?? fetch, games: gameRefs });
       break;
     } catch (e) {
       if (e instanceof NotConfiguredError) {
@@ -88,7 +90,7 @@ export async function runSource(d: RunDeps): Promise<RunSummary> {
   }
 
   // 2) Validar y normalizar.
-  const [games, knownStores, existing] = await Promise.all([store.loadGames(), store.loadStoreIds(), store.loadExisting(source.id)]);
+  const [knownStores, existing] = await Promise.all([store.loadStoreIds(), store.loadExisting(source.id)]);
   const now = d.now();
   const rows: OfferRow[] = [];
   const errors: string[] = [];

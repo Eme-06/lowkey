@@ -26,9 +26,31 @@ tests/sync.test.ts   37 pruebas del motor contra Postgres real en memoria
 - Cada ejecución deja una fila en `sync_runs` (`ok`, `partial`, `error` o `skipped`); las que quedan colgadas se cierran solas.
 - Las ofertas que dejan de actualizarse envejecen: pasan a "no verificadas" (`stale_after`) y a los 7 días se ocultan.
 
-**Los 4 adaptadores de proveedores (Green Man Gaming, Fanatical/Awin, GOG, GG.deals) NO están implementados.** Cada uno necesita primero una aprobación o credencial del proveedor y su formato de feed; inventarlo daría precios falsos. Mientras tanto, si alguien los activa, fallan con un mensaje claro (`skipped`) sin tocar nada. Para activar uno: conseguir la aprobación → escribir su adaptador en `functions/_shared/adapters.ts` → probarlo con una muestra real → `update source_configs set enabled = true where id = '…'`.
+**Los 3 adaptadores de proveedores (Green Man Gaming, Fanatical/Awin, GOG) NO están implementados.** Cada uno necesita primero una aprobación o credencial del proveedor y su formato de feed; inventarlo daría precios falsos. Mientras tanto, si alguien los activa, fallan con un mensaje claro (`skipped`) sin tocar nada. Para activar uno: conseguir la aprobación → escribir su adaptador en `functions/_shared/adapters.ts` → probarlo con una muestra real → `update source_configs set enabled = true where id = '…'`.
 
 **Detalle de este proyecto:** la URL de la función está en `app_settings` (`sync_function_url`), porque cambia en cada proyecto. La función se desplegó con `verify_jwt = false` y se protege con ese secreto; con la CLI sería `supabase functions deploy sync-source --no-verify-jwt`.
+
+## Fuente de Steam e historial público (Fase 6)
+
+```
+migrations/…0005_steam_source_and_history.sql   fuente `steam-store` (APAGADA), lectura pública de price_history y vista price_lows
+functions/_shared/steam.ts                      adaptador de la tienda de Steam
+tests/steam.test.ts, tests/history.test.ts      pruebas del adaptador (con la red simulada) y de la seguridad del historial
+```
+
+**El adaptador de Steam** pide `store.steampowered.com/api/appdetails` (EE. UU., USD) con **una sola petición por lote de 50 juegos** (`filters=price_overview`). Los juegos que no son de pago y vienen sin precio se confirman con `is_free` antes de publicar un precio 0. Un juego de pago sin precio, una respuesta con `success=false`, otra moneda o un importe que no sea entero se **omiten** (la oferta existente se queda como está y envejece). 429, 403, 5xx y red caída son fallos pasajeros: se reintenta con espera y respetando `Retry-After`; no se toca ninguna oferta. Es un endpoint **no documentado oficialmente**: puede cambiar sin aviso y limita las peticiones (~200 cada 5 min).
+
+**El motor ahora conserva la fecha de fin** (`valid_until`) cuando la fuente no la informa, mientras el precio no cambie y la fecha siga en el futuro (Steam no la publica). Si el precio cambia, la fecha se borra.
+
+**Para activar la fuente de Steam** (nada de esto se ha hecho en el proyecto en la nube; hasta entonces todo sigue como antes):
+1. Aplicar la migración 0005 (SQL Editor o `supabase db push`). Es solo aditiva: una fuente apagada, una política de lectura y una vista.
+2. Volver a desplegar la Edge Function `sync-source` (lleva el adaptador): `supabase functions deploy sync-source --no-verify-jwt`.
+3. Encender la fuente: `update source_configs set enabled = true where id = 'steam-store';` y esperar al siguiente tick (cada 30 min), o forzar una ejecución con `{ "source_id": "steam-store", "force": true }`.
+4. Comprobar `select * from sync_runs order by id desc limit 5;` y que `offers_current.source_id` de los juegos de Steam pase a `steam-store`.
+
+**Para apagarla**: `update source_configs set enabled = false where id = 'steam-store';`. Las ofertas guardadas se quedan; envejecen y se marcan "no verificadas".
+
+**Historial público.** La migración abre `price_history` en solo lectura para `anon`/`authenticated`: solo las columnas `game_slug, store_id, region, currency, price_cents, old_price_cents, recorded_at` (sin `id`), solo filas con precio y de tiendas activas. Sigue sin existir política de insert, update ni delete. La vista `price_lows` (`security_invoker`) da el mínimo, el máximo y desde cuándo se vigila cada juego, por país y moneda.
 
 ## Qué hay aquí
 
@@ -46,12 +68,13 @@ tests/        pruebas con un Postgres real en memoria (PGlite): npm test
 | `offers_public` | vista de ofertas vigentes con `is_stale` | público |
 | `source_configs` | cada fuente de datos: apagada por defecto, frecuencia, cuándo se considera vieja | solo `service_role` |
 | `sync_runs` | registro de cada sincronización | solo `service_role` |
-| `price_history` | cambios de precio (solo cuando cambian, para cuidar los 500 MB) | solo `service_role` |
+| `price_history` | cambios de precio (solo cuando cambian, para cuidar los 500 MB) | público **solo lectura** desde la migración 0005 (sin `id`, solo precios de tiendas activas); escribe solo `service_role` |
+| `price_lows` | vista: mínimo, máximo y "vigilado desde" por juego, país y moneda | público (desde la migración 0005) |
 
 ## Reglas de seguridad (probadas)
 
 - Todas las tablas tienen RLS activada. **No existe ninguna política de insert, update ni delete**: con la clave pública nadie puede escribir.
-- `anon` y `authenticated` solo leen. No ven `source_id`, `sync_runs`, `source_configs` ni `price_history`.
+- `anon` y `authenticated` solo leen. No ven `source_id`, `sync_runs` ni `source_configs`; de `price_history` solo ven las columnas públicas listadas arriba (migración 0005).
 - La API pública solo devuelve ofertas con precio, no vencidas, de tiendas activas y revisadas en los últimos 7 días. Pasada la hora `stale_after` se marcan `is_stale = true` ("no verificada").
 - Escribir solo puede `service_role`. **Esa clave es secreta**: va únicamente en variables de entorno del servidor (la Edge Function), nunca en el frontend ni en el repositorio.
 - Una oferta no puede guardarse con descuento sin precio anterior válido, con precio con decimales, con enlace que no sea HTTPS o con vigencia anterior a la revisión. Un juego no puede tener imagen sin permiso confirmado.

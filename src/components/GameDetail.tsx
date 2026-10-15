@@ -7,11 +7,13 @@ import { EVIDENCE_LABEL, RATES_AS_OF, STORES } from '@/content/catalog';
 import { checkedLabel, expiryLabel, formatDay } from '@/lib/dates';
 import { gamesForMode } from '@/lib/filters';
 import { GPU_LABEL, GPU_RANK, availableOffers, bestOffer, formatGb, isOfferStale, isStoreVisible, offerDiff, outboundRel, outboundUrl } from '@/lib/games';
+import { summarize, type HistorySummary } from '@/lib/history';
 import { formatUsd } from '@/lib/money';
 import type { Game, GpuLevel, Offer, SpanishSupport } from '@/lib/types';
 import { Badge, ExpiryRow, GameCard, artStyle } from './GameCard';
 import { GameImage } from './GameImage';
 import { Icon } from './Icon';
+import { LowTag, PriceHistory, usePriceHistory } from './PriceHistory';
 import { useApp } from './Providers';
 
 const SPANISH_LABEL: Record<SpanishSupport, string> = { es: 'Español (España)', latam: 'Español (Latinoamérica)', both: 'Español (España y Latinoamérica)' };
@@ -274,7 +276,7 @@ function PcChecker({ game }: { game: Game }) {
   );
 }
 
-function BuyBox({ game }: { game: Game }) {
+function BuyBox({ game, history }: { game: Game; history: HistorySummary | null }) {
   const { money, country, now } = useApp();
   const best = bestOffer(game, now);
   const deal = game.kind === 'deal';
@@ -298,6 +300,7 @@ function BuyBox({ game }: { game: Game }) {
             {line}
           </div>
         )}
+        <LowTag summary={history} />
         <div className="kv">
           <div><span>Tienda</span><b>{store.name}</b></div>
           <div><span>Región</span><b>{country.name}</b></div>
@@ -393,6 +396,9 @@ function GameDetailLive({ game }: { game: Game }) {
     .sort((a, b) => Math.abs(a.ramGb - game.ramGb) - Math.abs(b.ramGb - game.ramGb))
     .slice(0, 3);
   const best = bestOffer(game, now);
+  // Historial solo para compras (un juego gratis no tiene precio que comparar). Se compara con el mejor precio de hoy en dólares.
+  const history = usePriceHistory(deal ? game.slug : null);
+  const historySummary = deal && history.status === 'ready' && best.currency === 'USD' ? summarize(history.points, best.priceCents!, now.getTime()) : null;
   const facts: Array<[string, string]> = [
     ['Tienda', STORES[best.store].name],
     ['Espacio en disco', formatGb(game.diskGb)],
@@ -433,6 +439,7 @@ function GameDetailLive({ game }: { game: Game }) {
             <Badge game={game} />
           </div>
           <PriceComparison game={game} />
+          {deal && <PriceHistory title={game.title} state={history} summary={historySummary} currentCents={best.priceCents!} />}
           <section>
             <h2 className="h3-title">Qué es</h2>
             <p className="prose">{game.blurb}</p>
@@ -468,7 +475,7 @@ function GameDetailLive({ game }: { game: Game }) {
           </section>
         </div>
         <aside className="aside" aria-label="Precio y compra">
-          <BuyBox game={game} />
+          <BuyBox game={game} history={historySummary} />
         </aside>
       </div>
       {similar.length > 0 && (

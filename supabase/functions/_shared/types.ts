@@ -62,10 +62,19 @@ export interface OfferRow {
   affiliate_url: string | null;
 }
 
+/** Un juego del catálogo, tal como lo ve un adaptador (para saber qué pedirle al proveedor). */
+export interface GameRef {
+  steamAppId: number;
+  slug: string;
+  kind: string;
+}
+
 export interface AdapterContext {
   source: SourceConfig;
   now: Date;
   fetch: typeof fetch;
+  /** Juegos del catálogo. Los adaptadores que consultan por Steam App ID piden solo estos. */
+  games?: GameRef[];
 }
 
 export interface Adapter {
