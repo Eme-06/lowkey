@@ -52,6 +52,41 @@ Lo más útil de un comparador de precios: saber si el precio de hoy es bueno co
 - Lógica pura y probada en `src/lib/history.ts` (veredicto, series, geometría del gráfico); la API en `src/lib/history-api.ts`; la web en `src/components/PriceHistory.tsx`.
 - **Requiere la migración 0005** (abre `price_history` en solo lectura y crea la vista `price_lows`). Hasta aplicarla, `/api/history` y `/api/lows` responden 503 y la web simplemente no muestra historial.
 
+## API de precios por Steam App ID
+
+`GET /api/prices?ids=504230,291550&region=US` devuelve, para hasta **100 juegos a la vez**, el mejor precio actual en las tiendas oficiales y el mínimo que LowKey ha registrado. Es pública, de solo lectura y **no necesita clave**: usa los mismos datos públicos que la web. Sirve para que otras apps (extensiones, bots, listas de deseos) consulten precios.
+
+```json
+{
+  "success": true,
+  "generatedAt": "2026-10-15T14:27:45.218Z",
+  "region": "US",
+  "data": {
+    "504230": {
+      "title": "Celeste",
+      "url": "https://<tu-sitio>/juego/celeste/",
+      "prices": {
+        "currency": "USD",
+        "currentRetail": "4.99", "regularRetail": "19.99", "discount": 75,
+        "currentStore": "steam", "checkedAt": "2026-10-15T13:18:08.549Z", "stale": false,
+        "recordedLowRetail": "4.99", "recordedLowStore": "steam", "recordedLowAt": "2026-10-11T22:10:00.000Z",
+        "recordedHighRetail": "4.99", "trackedSince": "2026-10-11T22:10:00.000Z", "isRecordedLow": null
+      }
+    },
+    "1": null
+  }
+}
+```
+
+- **`data` lleva una entrada por cada id pedido.** Un id que no está en el catálogo da `null` (no es un error). Los importes son **cadenas** en unidades de la moneda (`"4.99"`, `"0.00"` si es gratis) y `null` cuando no hay dato.
+- **`currentRetail`** es el precio más bajo entre las ofertas verificadas. Si todas están viejas se usa la más barata y `stale` es `true`.
+- **`recordedLow*` no es el mínimo histórico de la tienda:** es el más bajo que LowKey ha visto desde `trackedSince`. `isRecordedLow` es `true` si hoy está en ese mínimo, `false` si no, y **`null` si el precio nunca ha cambiado** (todavía no hay con qué comparar).
+- **Errores:** `{ "success": false, "data": { "message": "…", "code": 400 } }`. `400` si falta `ids`, no son números, hay más de 100 o `region` no son 2 letras; `405` si no es GET/HEAD; `503` si Supabase no responde y no hay copia guardada.
+- **CORS abierto** (`access-control-allow-origin: *`) para poder llamarla desde otros sitios.
+- **Caché:** la misma del resto de la API (10 min fresca, 1 h con revalidación, 24 h si Supabase cae). Se guarda el índice completo de un país, no cada combinación de ids: da igual pedir 1 o 100, siempre son 3 consultas a Supabase por refresco.
+- **No hay límite de uso propio.** Si hace falta, se añade una regla de límite de peticiones en el panel de Cloudflare.
+- Código: `src/lib/prices-api.ts`; ruta en `worker/index.ts`.
+
 ## Cómo añadir o cambiar un juego
 
 1. Edita `src/content/games.ts`: copia una ficha existente y cambia sus datos.
