@@ -1,8 +1,10 @@
 // Pruebas de etiquetas de fecha.
 import { describe, expect, it } from 'vitest';
-import { checkedLabel, daysLeft, expiryLabel, expiryTone, formatDay, getNow, DATA_AS_OF } from '@/lib/dates';
+import { checkedLabel, daysLeft, expiryLabel, expiryTone, formatDay, DATA_AS_OF } from '@/lib/dates';
 
-const now = getNow();
+// Momento fijo (el de la verificación de las fichas a mano): estas pruebas describen cómo se ve esa verificación concreta,
+// no la más reciente, que cambia cada vez que se importan juegos.
+const now = new Date('2026-10-11T18:10:00-04:00');
 const H = 3_600_000;
 const at = (hours: number) => new Date(now.getTime() + hours * H).toISOString();
 
@@ -54,6 +56,7 @@ describe('checkedLabel y formatDay', () => {
   });
 
   it('formatea el día de la verificación', () => {
-    expect(formatDay(DATA_AS_OF)).toBe('11 de octubre de 2026');
+    expect(formatDay(DATA_AS_OF)).toMatch(/^\d{1,2} de [a-záéíóú]+ de 20\d\d$/);
+    expect(formatDay('2026-10-11T18:10:00-04:00')).toBe('11 de octubre de 2026');
   });
 });

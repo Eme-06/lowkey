@@ -52,6 +52,20 @@ Lo más útil de un comparador de precios: saber si el precio de hoy es bueno co
 - Lógica pura y probada en `src/lib/history.ts` (veredicto, series, geometría del gráfico); la API en `src/lib/history-api.ts`; la web en `src/components/PriceHistory.tsx`.
 - **Requiere la migración 0005** (abre `price_history` en solo lectura y crea la vista `price_lows`). Hasta aplicarla, `/api/history` y `/api/lows` responden 503 y la web simplemente no muestra historial.
 
+## Importar juegos desde Steam
+
+`node scripts/import-steam.ts --deals 35 --free 5` agranda el catálogo sin escribir cada ficha a mano. Busca en Steam juegos para Windows **con español**, lee la ficha de cada uno, se queda con los que cumplen el criterio, copia su portada a `public/juegos/` y escribe `src/content/games.imported.ts` (archivo generado: no se edita a mano). Después hay que regenerar la semilla (`npm run db:seed`).
+
+- **Criterio (pensado para PCs modestas):** RAM mínima ≤ 8 GB, precio ≤ US$ 15 y con descuento (o gratis), requisitos legibles, sin contenido para adultos y **sin gráfica dedicada potente** (`--max-gpu entrada`). Todo se cambia con opciones (`--max-ram`, `--max-price`, `--max-gpu`, `--scan`, `--dry` para probar sin escribir nada).
+- **Nivel de gráfica conservador:** se lee del texto de los requisitos con el criterio de `src/content/games.ts`. Si hay varias tarjetas se toma la más exigente y si no se reconoce ninguna se asume "dedicada": nunca se promete que un juego corre sin tarjeta si los requisitos no lo dejan claro.
+- **Las descripciones son un texto factual armado con los datos de la ficha** (género, RAM, disco, español), no el texto de Steam, y cada ficha avisa de que es automática y no se ha probado.
+- **Las portadas** se registran como `owner-confirmed`: el responsable del sitio confirmó tener permiso para usarlas. Guarda ese permiso por escrito.
+- **Cuidado con Steam:** su API no es oficial y limita las peticiones (~200 cada 5 min). El script va a 1 cada 1,6 s, guarda cada respuesta en `scripts/.cache/` (si se interrumpe, al repetirlo no vuelve a pedir lo ya leído) y espera y reintenta si Steam limita.
+- Al terminar actualiza `DATA_AS_OF` (`src/lib/dates.ts`): la validación no acepta fichas con revisión posterior a esa fecha.
+- Los juegos importados **no traen fecha de fin de oferta** (Steam no la publica) y se muestran como "Sin fecha".
+- **Para publicarlos hay que insertarlos también en la base** (Supabase): si la web recibe ofertas en vivo y un juego no está en la base, no se muestra.
+- Código: `scripts/steam-import.ts` (lógica pura y probada) y `scripts/import-steam.ts` (el comando).
+
 ## Buscador de juegos
 
 Hay un buscador en la cabecera de todas las páginas (en el móvil, una lupa que abre la barra) y otro en la portada. Al escribir muestra hasta 8 sugerencias con portada, género y precio; **Enter** abre la página de resultados `/buscar/?q=…` con todas las coincidencias, y con las flechas ↑/↓ se recorren las sugerencias.

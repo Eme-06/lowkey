@@ -6,6 +6,7 @@ next-env.d.ts
 *.tsbuildinfo
 
 # local
+scripts/.cache/
 .wrangler/
 .env*.local
 .DS_Store

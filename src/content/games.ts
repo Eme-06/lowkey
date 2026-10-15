@@ -8,6 +8,7 @@
 // 'integrada' = pide el nivel de una Intel HD 4000-4600; 'entrada' = tarjeta dedicada de gama baja
 // (GTS 450, GTX 650 Ti); 'dedicada' = GTX 670 o superior.
 import type { Game, GameImage, Offer, Requirement } from '@/lib/types';
+import { IMPORTED_GAMES } from './games.imported.ts';
 
 /** Un juego tal como se escribe aquí: el identificador de Steam y la portada se derivan abajo. */
 type GameInput = Omit<Game, 'steamAppId' | 'image'>;
@@ -237,6 +238,10 @@ const CATALOG: GameInput[] = [
   },
 ];
 
-export const GAMES: Game[] = CATALOG.map(withSteamData);
+/** Fichas escritas y verificadas a mano. */
+export const CURATED_GAMES: Game[] = CATALOG.map(withSteamData);
+
+/** Catálogo completo: las fichas a mano y las importadas de Steam (scripts/import-steam.ts). */
+export const GAMES: Game[] = [...CURATED_GAMES, ...IMPORTED_GAMES];
 
 export const getGame =(slug: string): Game | undefined => GAMES.find((g) => g.slug === slug);

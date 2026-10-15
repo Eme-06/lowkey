@@ -11,7 +11,7 @@ export function FreshnessNote() {
   const stale = offers.length > 0 && offers.some((o) => isOfferStale(o, now));
 
   // Primer pintado (y mientras responde la API): el mismo texto que genera el servidor.
-  let text = `Precios verificados a mano el ${formatDay(DATA_AS_OF)}`;
+  let text = `Precios verificados el ${formatDay(DATA_AS_OF)}`;
   if (liveStatus === 'live' && newest) text = `Ofertas en vivo · precios revisados ${checkedLabel(new Date(newest).toISOString(), now)}`;
   else if (liveStatus === 'snapshot') text = `Mostrando la última copia guardada · verificada el ${formatDay(DATA_AS_OF)}`;
 

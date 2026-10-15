@@ -1,12 +1,13 @@
 // Pruebas de filtros, orden y niveles de PC.
 import { describe, expect, it } from 'vitest';
-import { GAMES } from '@/content/games';
+// Las pruebas usan SOLO las fichas escritas a mano: son un conjunto fijo y conocido, y el catálogo importado crece.
+import { CURATED_GAMES as GAMES } from '@/content/games';
 import { TIERS } from '@/content/catalog';
-import { getNow } from '@/lib/dates';
 import { defaultFilters, filterAndSort, tierGames, type Filters, type ListMode } from '@/lib/filters';
 import { bestOffer } from '@/lib/games';
 
-const now = getNow();
+// Momento fijo (el de la verificación de las fichas a mano): la más reciente cambia cada vez que se importan juegos.
+const now = new Date('2026-10-11T18:10:00-04:00');
 const tier = (id: string) => TIERS.find((t) => t.id === id)!;
 const run = (mode: ListMode, patch: Partial<Filters> = {}, tierId = 'muy-basica', at: Date = now) =>
   filterAndSort(GAMES, { ...defaultFilters(mode, tierId as Filters['tier']), ...patch }, mode, tier(tierId), at).map((g) => g.slug);

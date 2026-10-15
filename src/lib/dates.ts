@@ -1,8 +1,9 @@
 /**
- * Momento en que se verificaron los datos del catálogo (domingo 11 de octubre de 2026, 6:10 p. m. en RD).
+ * Momento de la última verificación de los datos del catálogo. Lo actualiza solo scripts/import-steam.ts al importar;
+ * si se edita a mano una ficha, hay que ponerlo al momento de esa revisión (la validación no acepta revisiones posteriores).
  * Se usa para el primer pintado de la página; ya en el navegador, las fechas relativas usan el reloj real.
  */
-export const DATA_AS_OF = '2026-10-11T18:10:00-04:00';
+export const DATA_AS_OF = '2026-10-15T15:57:59.880Z';
 export const TIME_ZONE = 'America/Santo_Domingo';
 
 /** "11 de octubre de 2026" */
