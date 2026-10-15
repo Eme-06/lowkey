@@ -2,6 +2,7 @@
 import type { Game, StoreId, Tier, TierId } from './types';
 import { GPU_RANK, bestOffer, hasActiveOffer } from './games';
 import { daysLeft } from './dates';
+import { matchesQuery } from './search';
 
 export type ListMode = 'deals' | 'free' | 'pc';
 export type SortKey = 'desc' | 'precio' | 'precio-desc' | 'vence' | 'az' | 'ram';
@@ -56,8 +57,7 @@ export function tierGames(games: Game[], tier: Tier): Game[] {
 }
 
 export function matchGame(g: Game, f: Filters, mode: ListMode, tier: Tier, now: Date): boolean {
-  const q = f.q.trim().toLowerCase();
-  if (q && `${g.title} ${g.genre}`.toLowerCase().indexOf(q) < 0) return false;
+  if (!matchesQuery(g, f.q)) return false; // sin acentos ni mayúsculas; cada palabra debe estar en el nombre o el género
   if (f.stores.length && !g.offers.some((o) => o.available && f.stores.includes(o.store))) return false;
   if (f.genres.length && !f.genres.includes(g.genre)) return false;
 

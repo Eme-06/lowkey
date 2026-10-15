@@ -87,7 +87,36 @@ h1, h2, h3, p { margin: 0; }
 .pill:hover { border-color: var(--primary); }
 .pill[aria-expanded="true"] { border-color: var(--primary); background: var(--success-bg); }
 .pill .ico { color: var(--muted); }
-.search-pill { color: var(--muted); font-weight: 500; }
+
+/* ---------- Buscador de juegos (cabecera, portada y página de resultados) ---------- */
+.gs { position: relative; }
+.gs-form { display: flex; align-items: center; gap: 8px; padding: 0 14px; height: 38px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); }
+.gs-form:focus-within { border-color: var(--primary); }
+.gs-form .ico { color: var(--muted); }
+.gs-form input { width: 180px; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 13.5px; transition: width 0.2s ease; }
+.gs-form input:focus { width: 240px; }
+.gs-hero { max-width: 560px; margin-top: 26px; }
+.gs-hero .searchbar { margin-top: 0; max-width: none; }
+.gs-panel { position: absolute; z-index: 60; top: calc(100% + 8px); left: 0; right: 0; max-height: min(70vh, 520px); overflow: auto; padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
+.gs-header .gs-panel { left: auto; width: 380px; }
+.gs-opt { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border: 0; border-radius: 10px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.gs-opt:hover, .gs-opt.on { background: var(--surface-2); }
+.gs-thumb { width: 72px; flex: none; border-radius: 8px; }
+.gs-chip { display: grid; place-items: center; width: 72px; height: 38px; flex: none; border-radius: 8px; background: var(--success-bg); color: var(--success); }
+.gs-txt { display: grid; min-width: 0; gap: 2px; }
+.gs-txt b { font-size: 14.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-txt small { color: var(--muted); font-size: 12.5px; }
+.gs-more { justify-content: center; color: var(--accent); font-weight: 600; font-size: 13.5px; }
+.gs-empty { padding: 14px; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.nav a { white-space: nowrap; }
+/* Con la lupa de búsqueda la cabecera ya no cabe en un móvil: se deja solo el icono del logo. */
+@media (max-width: 430px) {
+  .logo-text { display: none; }
+}
+@media (max-width: 1100px) and (min-width: 861px) {
+  .nav { gap: 18px; }
+  .gs-form input, .gs-form input:focus { width: 120px; }
+}
 .theme-toggle {
   display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px;
   background: var(--surface); border: 1px solid var(--border);
@@ -505,7 +534,12 @@ a.tier { text-decoration: none; color: inherit; }
   .nav { display: none; }
   .nav.open { display: grid; position: absolute; top: 72px; left: 0; right: 0; padding: 12px 24px 20px; gap: 14px; background: var(--bg); border-bottom: 1px solid var(--border); }
   .icon-btn { display: grid; }
-  .search-pill { display: none; }
+  /* La barra de búsqueda se oculta y la abre la lupa; al abrirse ocupa todo el ancho debajo de la cabecera. */
+  .gs-slot { display: none; }
+  .gs-slot.open { display: block; position: absolute; top: 72px; left: 0; right: 0; z-index: 45; padding: 10px 16px 14px; background: var(--bg); border-bottom: 1px solid var(--border); }
+  .gs-header .gs-form { height: 44px; }
+  .gs-header .gs-form input, .gs-header .gs-form input:focus { width: 100%; font-size: 16px; }
+  .gs-header .gs-panel { left: 0; right: 0; width: auto; }
   .tier-grid, .trust, .guides { grid-template-columns: 1fr; }
   .guide { flex-direction: row; }
   .guide .art { width: 110px; aspect-ratio: auto; flex: none; }

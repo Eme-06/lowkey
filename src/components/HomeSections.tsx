@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { TIERS } from '@/content/catalog';
 import { daysLeft } from '@/lib/dates';
 import { gamesForMode, tierGames } from '@/lib/filters';
@@ -12,6 +12,7 @@ import type { Game, GameKind } from '@/lib/types';
 import { CarouselSection, SeeAllCard } from './Carousel';
 import { GameCard } from './GameCard';
 import { FreshnessNote } from './FreshnessNote';
+import { GameSearch } from './GameSearch';
 import { Icon } from './Icon';
 import { useApp } from './Providers';
 
@@ -31,7 +32,6 @@ export function HomeSections() {
   const [ram, setRam] = useState<number | null>(null);
   const [noGpu, setNoGpu] = useState(false);
   const [maxUsd, setMaxUsd] = useState<number | null>(null);
-  const [ramText, setRamText] = useState('');
 
   const passes = (g: Game) => (ram == null || g.ramGb <= ram) && (!noGpu || GPU_RANK[g.gpu] <= GPU_RANK.integrada);
   const freeAll = gamesForMode(games, 'free', now);
@@ -49,15 +49,8 @@ export function HomeSections() {
 
   const filterNote = [ram != null ? `hasta ${ram} GB de RAM` : '', noGpu ? 'sin GPU dedicada' : ''].filter(Boolean).join(' · ');
 
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    const n = parseInt(ramText, 10);
-    if (Number.isFinite(n) && n > 0) {
-      router.push(`/pc-modesta/?nivel=${n <= 4 ? 'muy-basica' : n <= 8 ? 'basica' : 'intermedia'}`);
-      return;
-    }
-    setRam(null);
-  };
+  /** Si en la barra se escribe solo un número, se entiende como la RAM del PC y se abre el nivel que le corresponde. */
+  const onRam = (n: number) => router.push(`/pc-modesta/?nivel=${n <= 4 ? 'muy-basica' : n <= 8 ? 'basica' : 'intermedia'}`);
 
   const dealsHref = `/ofertas/?max=${cap}`;
 
@@ -72,16 +65,7 @@ export function HomeSections() {
           <p className="lead">
             Juegos gratis y ofertas que corren en PCs modestas, con los requisitos que publica la tienda, la fecha de revisión y el precio en tu moneda.
           </p>
-          <form className="searchbar" role="search" onSubmit={onSubmit}>
-            <Icon name="search" size={20} />
-            <label className="sr-only" htmlFor="ram-input">
-              Cuánta RAM tiene tu PC, en GB
-            </label>
-            <input id="ram-input" type="text" inputMode="numeric" placeholder="¿Cuánta RAM tiene tu PC? Ej. 4 GB" autoComplete="off" value={ramText} onChange={(e) => setRamText(e.target.value)} />
-            <button className="btn btn-primary" type="submit">
-              Buscar
-            </button>
-          </form>
+          <GameSearch variant="hero" placeholder="Busca un juego o escribe la RAM de tu PC (ej. 4 GB)" onRam={onRam} />
           <div className="chips scroll">
             <button type="button" className="chip" aria-pressed={ram === 4} onClick={() => setRam(ram === 4 ? null : 4)}>
               4 GB de RAM

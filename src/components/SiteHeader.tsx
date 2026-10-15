@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { Icon, Logo } from './Icon';
 import { CountryPanel } from './CountryPanel';
+import { GameSearch } from './GameSearch';
 import { useApp } from './Providers';
 
 const LINKS = [
@@ -18,6 +19,7 @@ export function SiteHeader() {
   const pathname = usePathname();
   const { theme, setTheme, country, countryOpen, setCountryOpen } = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   return (
     <>
@@ -37,10 +39,22 @@ export function SiteHeader() {
             ))}
           </nav>
           <div className="actions">
-            <Link prefetch={false} className="pill search-pill" href="/#buscar">
-              <Icon name="search" size={16} />
-              Buscar un juego
-            </Link>
+            {/* En pantallas pequeñas la lupa abre la barra debajo de la cabecera; en las grandes la barra se ve siempre. */}
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Buscar un juego"
+              aria-expanded={searchOpen}
+              onClick={() => {
+                setSearchOpen(!searchOpen);
+                setMenuOpen(false);
+              }}
+            >
+              <Icon name="search" size={20} />
+            </button>
+            <div className={`gs-slot${searchOpen ? ' open' : ''}`}>
+              <GameSearch variant="header" placeholder="Buscar un juego" autoFocus={searchOpen} onNavigate={() => setSearchOpen(false)} />
+            </div>
             <button
               type="button"
               className="pill"
@@ -71,7 +85,10 @@ export function SiteHeader() {
               aria-label="Abrir menú"
               aria-expanded={menuOpen}
               aria-controls="nav"
-              onClick={() => setMenuOpen(!menuOpen)}
+              onClick={() => {
+                setMenuOpen(!menuOpen);
+                setSearchOpen(false);
+              }}
             >
               <Icon name="menu" size={22} />
             </button>

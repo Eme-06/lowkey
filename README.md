@@ -52,6 +52,17 @@ Lo más útil de un comparador de precios: saber si el precio de hoy es bueno co
 - Lógica pura y probada en `src/lib/history.ts` (veredicto, series, geometría del gráfico); la API en `src/lib/history-api.ts`; la web en `src/components/PriceHistory.tsx`.
 - **Requiere la migración 0005** (abre `price_history` en solo lectura y crea la vista `price_lows`). Hasta aplicarla, `/api/history` y `/api/lows` responden 503 y la web simplemente no muestra historial.
 
+## Buscador de juegos
+
+Hay un buscador en la cabecera de todas las páginas (en el móvil, una lupa que abre la barra) y otro en la portada. Al escribir muestra hasta 8 sugerencias con portada, género y precio; **Enter** abre la página de resultados `/buscar/?q=…` con todas las coincidencias, y con las flechas ↑/↓ se recorren las sugerencias.
+
+- **No distingue mayúsculas, acentos ni signos:** `pokemon` encuentra "Pokémon", `halflife` encuentra "Half-Life 2".
+- **Busca en el nombre y en el género**, y se pueden combinar palabras (`plataformas celeste`). Cada palabra escrita debe aparecer; lo que coincide con el nombre sale antes que lo que coincide con el género.
+- **En la portada**, si se escribe solo un número (`4` o `8 GB`) se entiende como la RAM del PC, como antes.
+- **Es la misma regla en todo el sitio:** el filtro de texto de los listados usa el mismo motor.
+- Escala bien: la búsqueda se hace en el navegador sobre el catálogo ya cargado (con 5 000 juegos tarda menos de medio segundo). Si el catálogo llegara a decenas de miles de juegos, habría que pasarla al servidor.
+- Código: `src/lib/search.ts` (motor), `src/components/GameSearch.tsx` (barra y sugerencias), `src/components/SearchResults.tsx` (página de resultados, no se indexa en buscadores).
+
 ## API de precios por Steam App ID
 
 `GET /api/prices?ids=504230,291550&region=US` devuelve, para hasta **100 juegos a la vez**, el mejor precio actual en las tiendas oficiales y el mínimo que LowKey ha registrado. Es pública, de solo lectura y **no necesita clave**: usa los mismos datos públicos que la web. Sirve para que otras apps (extensiones, bots, listas de deseos) consulten precios.
